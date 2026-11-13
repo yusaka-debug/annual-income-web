@@ -13,6 +13,7 @@ import { parsePaySlip, parseSideDocument, looksLikePaySlip, todayYmd } from './p
 import { readPdfText, readDocumentLines, isPdf, isImage } from './pdfread.js';
 import { syncNow, scheduleSync, flushSync, onSyncChange, syncConfigured } from './sync.js';
 import { syncLink, parseSyncLink, qrSvg, readQrFromFile, scanWithCamera, cameraAvailable } from './syncqr.js';
+import { helpHtml } from './help.js';
 
 const $main = document.getElementById('main');
 const $sheet = document.getElementById('sheet');
@@ -598,6 +599,11 @@ async function openSyncScanner() {
   }
 }
 
+// ================= ヘルプ =================
+function renderHelp() {
+  $main.innerHTML = `${topbar('ヘルプ', false)}${helpHtml()}<div class="tiny" style="text-align:center;margin:8px 0 20px">年収計算表 v${APP_VERSION}</div>`;
+}
+
 function renderSettings() {
   const d = appData();
   const p = d.profile, r = d.rates, sy = state.sync;
@@ -1074,6 +1080,7 @@ $main.addEventListener('click', async e => {
   }
   else if (act === 'sim-copy') copySim();
   else if (act === 'to-settings') go('settings');
+  else if (act === 'help-to') { $main.querySelector('#' + b.dataset.to)?.scrollIntoView({ behavior: 'smooth' }); }
   else if (act === 'rates-reset') {
     const f = b.closest('form');
     for (const [k, v] of Object.entries(DEFAULT_RATES)) f.elements[k].value = v;
@@ -1145,7 +1152,7 @@ window.addEventListener('drop', async e => {
 function render() {
   document.querySelectorAll('#nav button[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === ui.view));
   $main.className = 'view-' + ui.view;
-  ({ home: renderHome, slips: renderSlips, side: renderSide, guide: renderGuide, sim: renderSim, settings: renderSettings }[ui.view] || renderHome)();
+  ({ home: renderHome, slips: renderSlips, side: renderSide, guide: renderGuide, sim: renderSim, settings: renderSettings, help: renderHelp }[ui.view] || renderHome)();
 }
 onSyncChange(() => {
   const pill = $main.querySelector('.sync-pill');

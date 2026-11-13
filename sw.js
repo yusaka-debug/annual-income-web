@@ -1,6 +1,6 @@
 // オフライン用 Service Worker。アプリを更新したら VERSION を上げる
-const VERSION = 'aic-1.6.0';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/calc.js', 'js/parse.js', 'js/pdfread.js', 'js/sync.js', 'js/syncqr.js',
+const VERSION = 'aic-1.6.1';
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/data.js', 'js/calc.js', 'js/parse.js', 'js/pdfread.js', 'js/sync.js', 'js/syncqr.js', 'js/help.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

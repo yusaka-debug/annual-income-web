@@ -340,3 +340,31 @@ table.sim tr.take td { background: var(--accent-bg); color: var(--accent-text); 
 .scan-note { position: absolute; left: 8px; right: 8px; bottom: 8px; color: #fff; text-align: center; text-shadow: 0 1px 2px #000; }
 .scan-note:empty { display: none; }
 .scan-photo { cursor: pointer; justify-content: center; }
+
+/* ---------- ヘルプ(図解・のりもの維持費と同じ作り) ---------- */
+.help h2 { font-size: 17px; margin: 22px 4px 8px; scroll-margin-top: 16px; }
+.help h3 { font-size: 15px; margin: 0 0 4px; }
+.help p { margin: 10px 0 0; font-size: 14px; color: var(--text2); line-height: 1.7; }
+.help-toc { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-btn { border: 1px solid var(--line); background: var(--card2); color: var(--text); border-radius: 16px; padding: 5px 11px; font-size: 13px; display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.dg { width: 100%; height: auto; display: block; max-width: 720px; margin: 0 auto; }
+.dg-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.dg .bx { fill: var(--card2); stroke: var(--line); stroke-width: 1; }
+.dg .bx.acc { fill: var(--accent-bg); stroke: var(--accent); }
+.dg .bx.dec { fill: var(--warn-bg); stroke: var(--c-warn); }
+.dg .bx.chip { fill: var(--card); }
+.dg .t { fill: var(--text); font-size: 14px; font-weight: 600; }
+.dg .s { fill: var(--text2); font-size: 12px; }
+.dg .ar { stroke: var(--text3); stroke-width: 1.6; }
+.dg .ah { fill: var(--text3); }
+.dg .bar.act { fill: var(--accent); }
+.dg .bar.est { fill: var(--accent-bg); stroke: var(--accent); stroke-dasharray: 3 3; }
+.dg .bar.bonus { fill: var(--c-warn); }
+@media (max-width: 620px) { .dg { min-width: 560px; } .dg-wrap::after { content: '← 横にスクロールできます →'; display: block; text-align: center; font-size: 11px; color: var(--text3); } }
+.words { display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; margin: 0; font-size: 14px; }
+.words dt { font-weight: 600; }
+.words dd { margin: 0; color: var(--text2); }
+@media (max-width: 560px) { .words { grid-template-columns: 1fr; gap: 2px; } .words dd { margin-bottom: 8px; } }
+.faq { border-top: 1px solid var(--line); padding: 10px 0; }
+.faq:first-child { border-top: 0; }
+.faq summary { cursor: pointer; font-weight: 600; font-size: 14px; }
