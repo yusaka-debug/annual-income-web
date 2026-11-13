@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>年収計算表</title>
+<meta name="description" content="給与明細から年収・手取り・年末調整の見込み、副業の確定申告を試算">
+<meta name="theme-color" content="#1F3A5F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="年収計算">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="nav" id="nav">
+    <div class="brand"><i class="ti ti-coin-yen" aria-hidden="true"></i><span>年収計算表</span></div>
+    <button data-view="home" class="active"><i class="ti ti-chart-pie" aria-hidden="true"></i><span>ホーム</span></button>
+    <button data-view="slips"><i class="ti ti-receipt" aria-hidden="true"></i><span>給与明細</span></button>
+    <button data-view="side"><i class="ti ti-briefcase" aria-hidden="true"></i><span>副業</span></button>
+    <button data-view="guide"><i class="ti ti-book" aria-hidden="true"></i><span>ガイド</span></button>
+    <button data-view="sim"><i class="ti ti-calculator" aria-hidden="true"></i><span>試算</span></button>
+    <button data-view="settings"><i class="ti ti-settings" aria-hidden="true"></i><span>設定</span></button>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<div id="drop" class="drop" hidden><div><i class="ti ti-file-upload" aria-hidden="true"></i><p>ここにドロップ</p><span>給与明細・請求書・領収書(PDF・写真)、Windows版の income_data.json</span></div></div>
+<noscript>このアプリには JavaScript が必要です。</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
