@@ -1,13 +1,13 @@
 // ヘルプ（図解）。のりもの維持費と同じ作り。色は CSS 変数を使うのでダークモードでもそのまま読める
-const box = (x, y, w, h, title, sub = '', cls = '') => `
+export const box = (x, y, w, h, title, sub = '', cls = '') => `
   <rect class="bx ${cls}" x="${x}" y="${y}" width="${w}" height="${h}" rx="10"/>
   ${title ? `<text class="t" x="${x + w / 2}" y="${y + (sub ? h / 2 - 4 : h / 2 + 5)}" text-anchor="middle">${title}</text>` : ''}
   ${sub ? `<text class="s" x="${x + w / 2}" y="${y + (title ? h / 2 + 14 : h / 2 + 4)}" text-anchor="middle">${sub}</text>` : ''}`;
-const arrow = (x1, y1, x2, y2, label = '', both = false) => `
+export const arrow = (x1, y1, x2, y2, label = '', both = false) => `
   <line class="ar" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#ah)" ${both ? 'marker-start="url(#ah)"' : ''}/>
   ${label ? `<text class="s" x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 7}" text-anchor="middle">${label}</text>` : ''}`;
 const num = (x, y, n) => `<circle class="num" cx="${x}" cy="${y}" r="11"/><text class="n" x="${x}" y="${y + 4}" text-anchor="middle">${n}</text>`;
-const svg = (w, h, body, label) => `<div class="dg-wrap"><svg class="dg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">
+export const svg = (w, h, body, label) => `<div class="dg-wrap"><svg class="dg" viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}">
   <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>${body}</svg></div>`;
 
 const TOC = [

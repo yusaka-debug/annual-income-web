@@ -14,6 +14,7 @@ import { readPdfText, readDocumentLines, isPdf, isImage } from './pdfread.js';
 import { syncNow, scheduleSync, flushSync, onSyncChange, syncConfigured } from './sync.js';
 import { syncLink, parseSyncLink, qrSvg, readQrFromFile, scanWithCamera, cameraAvailable } from './syncqr.js';
 import { helpHtml } from './help.js';
+import { deductionWaterfall, basicTiers, deductionTexts } from './deduction.js';
 
 const $main = document.getElementById('main');
 const $sheet = document.getElementById('sheet');
@@ -405,6 +406,7 @@ const textBlocks = s => s.split('\n\n').map(b => {
 function renderGuide() {
   const { year, f, est } = compute();
   const { start, end } = filingPeriod(year);
+  const dtx = deductionTexts(f.tax, f.hasData, year);
   const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
   const adj = f.hasData ? (f.yearEndAdjustment >= 0 ? `約 ${yen(f.yearEndAdjustment)} 円 戻ってくる見込み` : `約 ${yen(-f.yearEndAdjustment)} 円 追加で引かれる見込み`) : '給与明細を取り込むと見込み額を表示します';
   const yearEndText = `■ 年末調整とは\n毎月の給与から引かれている所得税は「概算」です。12月に会社が1年分の正しい税額を計算し直し、払い過ぎた分を返して(還付)、足りない分を追加で引きます。自分で計算する必要はなく、書類を出すだけです。\n\n` +
@@ -425,6 +427,10 @@ function renderGuide() {
   $main.innerHTML = `${topbar('手続きガイド')}
     <div class="guide">
       <div class="card"><div class="card-t">${icon('ti-calendar')}1年の流れ(いつ何をするか)</div>${timelineHtml(year)}</div>
+      <div class="card"><div class="card-t">${icon('ti-math-minus')}控除とは(税金がかかる金額の決まり方)</div>
+        <div class="guide-2"><div>${deductionWaterfall(f.tax, f.hasData)}</div><div class="gtext">${textBlocks(dtx.what)}</div></div></div>
+      <div class="card"><div class="card-t">${icon('ti-arrow-big-up-lines')}基礎控除の上乗せ(令和8・9年分)と年末調整の還付</div>
+        <div class="guide-2"><div>${basicTiers(f.tax, f.hasData)}</div><div class="gtext">${textBlocks(dtx.boost)}</div></div></div>
       <div class="card"><div class="card-t">${icon('ti-receipt-tax')}年末調整でやること(本業の会社に書類を出すだけ)</div>
         <div class="guide-2">${flowHtml(yearEndFlow(year))}<div class="gtext">${textBlocks(yearEndText)}</div></div></div>
       <div class="card"><div class="card-t">${icon('ti-lock')}会社に知られずに副業の確定申告をするには</div>${residentDiagram()}<div class="gtext">${textBlocks(secretText)}</div></div>

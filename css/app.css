@@ -368,3 +368,9 @@ table.sim tr.take td { background: var(--accent-bg); color: var(--accent-text); 
 .faq { border-top: 1px solid var(--line); padding: 10px 0; }
 .faq:first-child { border-top: 0; }
 .faq summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.dg .bx.ded { fill: var(--card2); stroke: var(--text3); stroke-dasharray: 4 3; }
+.dg .bx.ded2 { fill: var(--warn-bg); stroke: var(--c-warn); }
+.dg .bx.mine { stroke: var(--accent); stroke-width: 2; }
+.dg .bx.note { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
+.dg .guide { stroke: var(--text3); stroke-width: 1; stroke-dasharray: 3 3; }
+.dg .me { fill: var(--accent-text); font-weight: 600; }
