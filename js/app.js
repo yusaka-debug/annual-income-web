@@ -263,6 +263,53 @@ function renderSlips() {
       ${overtimeHtml(year, list)}`
     : `<div class="empty">${icon('ti-receipt-off')}<p>${year}年の明細はまだありません</p></div>`}`;
 }
+/** 月別の残業代(超過・深夜・休日の積み上げ棒)と残業時間(折れ線・右目盛り)。Windows版 OvertimeChart と同じ */
+function overtimeChart(list) {
+  const W = 360, H = 240, L = 34, R = W - 28, T = 24, B = H - 38;
+  const parts = [['超過残業代', 'extra', 'social'], ['深夜残業代', 'night', 'resident'], ['休日手当', 'holiday', 'incometax']];
+  const maxPay = Math.max(0, ...list.map(overtimePayTotal));
+  const payStep = niceStep(Math.max(maxPay, 10000) / 4), ticks = Math.max(1, Math.ceil(Math.max(maxPay, 1) / payStep));
+  const payTop = payStep * ticks;
+  const maxH = Math.max(0, ...list.map(overtimeHours));
+  let hStep = maxH <= 20 ? 5 : maxH <= 40 ? 10 : maxH <= 80 ? 20 : 40;
+  const hTop = Math.max(hStep * ticks, Math.ceil(maxH / hStep) * hStep); hStep = hTop / ticks;
+  const Y = v => B - v / payTop * (B - T), YH = v => B - v / hTop * (B - T);
+  const slot = (R - L) / Math.max(1, list.length), bw = Math.min(20, slot * 0.55);
+  let x0 = 2, legend = '';
+  for (const [name, , c] of parts) { legend += `<rect x="${x0}" y="4" width="8" height="8" fill="var(--c-${c})"/><text x="${x0 + 11}" y="11.5">${name}</text>`; x0 += 14 + name.length * 9 + 6; }
+  legend += `<line x1="${x0}" x2="${x0 + 14}" y1="8" y2="8" stroke="var(--c-header)" stroke-width="2"/><circle cx="${x0 + 7}" cy="8" r="3" fill="var(--c-header)"/><text x="${x0 + 18}" y="11.5">残業時間(右の目盛り)</text>`;
+  let g = '';
+  for (let i = 0; i <= ticks; i++) {
+    const y = Y(payStep * i);
+    g += `<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" class="grid"/><text x="${L - 4}" y="${y + 3}" text-anchor="end">${man(payStep * i)}</text>
+      <text x="${R + 4}" y="${y + 3}" class="hr">${+(hStep * i).toFixed(1)}h</text>`;
+  }
+  let bars = '', labels = '', months = '';
+  const pts = [];
+  list.forEach((s, i) => {
+    const cx = L + slot * i + slot / 2;
+    let acc = 0;
+    for (const [, kind, c] of parts) {
+      const v = overtimePay(s, kind);
+      if (v <= 0) continue;
+      bars += `<rect x="${cx - bw / 2}" y="${Y(acc + v)}" width="${bw}" height="${Y(acc) - Y(acc + v)}" fill="var(--c-${c})"/>`;
+      acc += v;
+    }
+    const pt = s.times?.length ? [cx, YH(overtimeHours(s))] : null;
+    if (pt) pts.push(pt);
+    if (acc > 0) {
+      let y = Y(acc) - 4;
+      if (pt && pt[1] > y - 12 && pt[1] < y + 8) y = pt[1] - 8;
+      labels += `<text x="${cx}" y="${y}" text-anchor="middle" class="val ot-val">${man(acc)}</text>`;
+    }
+    months += `<text x="${cx}" y="${B + 12}" text-anchor="middle" class="lbl">${Number(s.payDate.slice(5, 7))}月</text>` +
+      (s.times?.length ? `<text x="${cx}" y="${B + 25}" text-anchor="middle" class="hr hb">${hm(overtimeHours(s))}</text>` : '');
+  });
+  const line = pts.length > 1 ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--c-header)" stroke-width="2" stroke-linejoin="round"/>` : '';
+  const dots = pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3.5" fill="var(--c-header)" stroke="var(--card)" stroke-width="1.5"/>`).join('');
+  return `<svg class="chart ot-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="月別の残業代と残業時間">${legend}${g}${bars}
+    <line x1="${L}" x2="${R}" y1="${B}" y2="${B}" class="axis"/>${line}${dots}${labels}${months}</svg>`;
+}
 /** 給与明細の下: 残業時間・残業代・純粋な額面(額面 − 残業代) */
 function overtimeHtml(year, list) {
   const t = (s, f) => s.times?.length ? hm(f(s)) : '－';
@@ -283,7 +330,8 @@ function overtimeHtml(year, list) {
     <div class="ot-wrap"><table class="t ot-t"><thead><tr><th>支給</th><th>残業<br>時間</th><th>残業代<br>合計</th><th>純粋な<br>額面</th><th>うち<br>みなし残業</th><th>額面</th><th>うち<br>深夜</th><th>休日<br>出勤</th><th>超過<br>残業代</th><th>深夜<br>残業代</th><th>休日<br>手当</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
     <div class="tiny">純粋な額面 ＝ 額面 − 残業代(超過・深夜・休日手当)。みなし残業(固定残業代)は毎月決まって出るので額面として含め、残業代とは別に表示します。残業時間は「法定外時間」と「深夜法定外時間」の合計で、PDFの勤怠欄から読み取ります。時間が「－」の明細は勤怠を読み取っていません(同じPDFをもう一度取り込むと表示されます)。表は横にスクロールできます。</div>
-  </div>`;
+  </div>
+  <div class="card"><div class="card-t">残業時間と残業代の推移(給与)</div>${monthly.length ? overtimeChart([...monthly].sort((a, b) => a.payDate.localeCompare(b.payDate))) : '<div class="tiny">この年の給与明細はまだありません</div>'}</div>`;
 }
 
 // ================= 副業・確定申告 =================

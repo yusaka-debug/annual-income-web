@@ -391,3 +391,6 @@ table.sim tr.take td { background: var(--accent-bg); color: var(--accent-text); 
 .ot-t td.sub { color: var(--text2); }
 .ot-t tr.bonus td { background: rgba(255, 196, 0, .08); }
 .ot-t tbody tr { cursor: pointer; }
+.ot-chart text.hr { fill: var(--c-header); }
+.ot-chart text.hb { font-weight: 700; font-size: 8.5px; }
+.ot-chart text.ot-val { paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
