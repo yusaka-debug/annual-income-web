@@ -271,18 +271,18 @@ function overtimeHtml(year, list) {
   const hours = sum(timed, overtimeHours), avg = (l, f) => l.length ? Math.round(sum(l, f) / l.length) : 0;
   const rows = list.map(s => `<tr class="${s.kind === '賞与' ? 'bonus' : ''}" data-edit-slip="${h(s.id)}" data-side="">
       <td>${h(slashDate(s.payDate).slice(5))}${s.kind === '賞与' ? ' 賞与' : ''}</td><td class="hr">${t(s, overtimeHours)}</td>
-      <td><b>${yen(overtimePayTotal(s))}</b></td><td><b class="take">${yen(pureGross(s))}</b></td><td>${yen(slipGross(s))}</td>
+      <td><b>${yen(overtimePayTotal(s))}</b></td><td><b class="take">${yen(pureGross(s))}</b></td><td class="sub">${yen(overtimePay(s, 'fixed'))}</td><td>${yen(slipGross(s))}</td>
       <td class="hr">${t(s, nightHours)}</td><td class="hr">${t(s, holidayHours)}</td>
-      <td>${yen(overtimePay(s, 'fixed'))}</td><td>${yen(overtimePay(s, 'extra'))}</td><td>${yen(overtimePay(s, 'night'))}</td><td>${yen(overtimePay(s, 'holiday'))}</td></tr>`).join('');
+      <td>${yen(overtimePay(s, 'extra'))}</td><td>${yen(overtimePay(s, 'night'))}</td><td>${yen(overtimePay(s, 'holiday'))}</td></tr>`).join('');
   return `<div class="card ot"><div class="card-t">残業と純粋な額面</div>
     <div class="ot-sum">
       <div><span>残業時間</span><b>${hm(hours)}</b><small>${timed.length ? `月平均 ${hm(hours / timed.length)}` : '勤怠の読み取りなし'}</small></div>
       <div><span>残業代</span><b>${yen(sum(list, overtimePayTotal))}円</b><small>月平均 ${yen(avg(monthly, overtimePayTotal))}円</small></div>
-      <div><span>純粋な額面</span><b class="take">${yen(sum(list, pureGross))}円</b><small>給与の月平均 ${yen(avg(monthly, pureGross))}円</small></div>
+      <div><span>純粋な額面</span><b class="take">${yen(sum(list, pureGross))}円</b><small>給与の月平均 ${yen(avg(monthly, pureGross))}円(みなし残業込み)</small></div>
     </div>
-    <div class="ot-wrap"><table class="t ot-t"><thead><tr><th>支給</th><th>残業<br>時間</th><th>残業代<br>合計</th><th>純粋な<br>額面</th><th>額面</th><th>うち<br>深夜</th><th>休日<br>出勤</th><th>固定残業<br>(みなし)</th><th>超過<br>残業代</th><th>深夜<br>残業代</th><th>休日<br>手当</th></tr></thead>
+    <div class="ot-wrap"><table class="t ot-t"><thead><tr><th>支給</th><th>残業<br>時間</th><th>残業代<br>合計</th><th>純粋な<br>額面</th><th>うち<br>みなし残業</th><th>額面</th><th>うち<br>深夜</th><th>休日<br>出勤</th><th>超過<br>残業代</th><th>深夜<br>残業代</th><th>休日<br>手当</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div class="tiny">純粋な額面 ＝ 額面 − 残業代(固定残業・超過・深夜・休日手当)。残業時間は「法定外時間」と「深夜法定外時間」の合計で、PDFの勤怠欄から読み取ります。時間が「－」の明細は勤怠を読み取っていません(同じPDFをもう一度取り込むと表示されます)。表は横にスクロールできます。</div>
+    <div class="tiny">純粋な額面 ＝ 額面 − 残業代(超過・深夜・休日手当)。みなし残業(固定残業代)は毎月決まって出るので額面として含め、残業代とは別に表示します。残業時間は「法定外時間」と「深夜法定外時間」の合計で、PDFの勤怠欄から読み取ります。時間が「－」の明細は勤怠を読み取っていません(同じPDFをもう一度取り込むと表示されます)。表は横にスクロールできます。</div>
   </div>`;
 }
 

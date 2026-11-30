@@ -255,8 +255,9 @@ export function overtimeKind(name) {
 }
 const payItems = s => (s.items || []).filter(i => !i.isDeduction);
 export const overtimePay = (s, kind) => payItems(s).filter(i => overtimeKind(i.name) === kind).reduce((a, i) => a + i.amount, 0);
-export const overtimePayTotal = s => payItems(s).filter(i => overtimeKind(i.name)).reduce((a, i) => a + i.amount, 0);
-/** 純粋な額面 = 額面 − 残業代(固定残業・超過・深夜・休日) */
+/** 残業代 = 超過・深夜・休日。みなし残業(固定残業)は毎月決まって出るので額面の側に入れ、ここには含めない */
+export const overtimePayTotal = s => payItems(s).filter(i => ['extra', 'night', 'holiday'].includes(overtimeKind(i.name))).reduce((a, i) => a + i.amount, 0);
+/** 純粋な額面 = 額面 − 残業代(超過・深夜・休日)。みなし残業は含んだまま */
 export const pureGross = s => slipGross(s) - overtimePayTotal(s);
 const isOver = n => ['法定外', '残業', '時間外'].some(k => n.includes(k));
 const sumTimes = (s, f) => (s.times || []).filter(t => f(t.name)).reduce((a, t) => a + t.hours, 0);

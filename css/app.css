@@ -388,5 +388,6 @@ table.sim tr.take td { background: var(--accent-bg); color: var(--accent-text); 
 .ot-t th:first-child, .ot-t td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
 .ot-t td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ot-t td.hr { color: var(--accent-text); }
+.ot-t td.sub { color: var(--text2); }
 .ot-t tr.bonus td { background: rgba(255, 196, 0, .08); }
 .ot-t tbody tr { cursor: pointer; }
