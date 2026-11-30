@@ -2,7 +2,7 @@
 // 1件の給与明細・請求書・経費などを1レコードとして持ち、削除は deleted=true の墓標で残す（同期のため）
 import { DEFAULT_RATES, DEFAULT_PROFILE, SLIP_FIELDS, newSlip, slipGross, slipKey, invoiceKey, expenseKey, yearOf } from './calc.js';
 
-export const APP_VERSION = '1.7.0';
+export const APP_VERSION = '1.8.0';
 
 const KEY = 'aic.v1';
 const SYNC_KEY = 'aic.sync';
@@ -44,12 +44,14 @@ const live = type => state.records.filter(r => r.type === type && !r.deleted);
 
 function slipFromRecord(r) {
   const x = r.extra || {};
-  const s = newSlip({ id: r.id, payDate: r.date || '', kind: x.kind === '賞与' ? '賞与' : '給与', employer: x.employer || '', sourceFile: x.sourceFile || '', items: Array.isArray(x.items) ? x.items : [] });
+  const s = newSlip({ id: r.id, payDate: r.date || '', kind: x.kind === '賞与' ? '賞与' : '給与', employer: x.employer || '', sourceFile: x.sourceFile || '', items: Array.isArray(x.items) ? x.items : [], times: Array.isArray(x.times) ? x.times.map(t => ({ name: t.name || '', hours: Number(t.hours) || 0 })) : [] });
   for (const k of SLIP_FIELDS) s[k] = num(x[k]);
   return s;
 }
 function slipToExtra(s) {
   const x = { kind: s.kind, employer: s.employer || '', sourceFile: s.sourceFile || '', items: (s.items || []).map(i => ({ name: i.name, amount: num(i.amount), isDeduction: !!i.isDeduction })) };
+  // 勤怠の時間は取り込んだ明細にだけある。無いときは載せない(Windows版と同じ)
+  if (s.times?.length) x.times = s.times.map(t => ({ name: t.name, hours: Number(t.hours) || 0 }));
   for (const k of SLIP_FIELDS) x[k] = num(s[k]);
   return x;
 }
@@ -148,6 +150,7 @@ function slipFromWin(s) {
     childSupport: num(s.ChildSupport), pension: num(s.Pension), employment: num(s.Employment), incomeTax: num(s.IncomeTax),
     residentTax: num(s.ResidentTax), otherDeduction: num(s.OtherDeduction),
     items: (s.Items || []).map(i => ({ name: i.Name || '', amount: num(i.Amount), isDeduction: !!i.IsDeduction })),
+    times: (s.Times || []).map(t => ({ name: t.Name || '', hours: Number(t.Hours) || 0 })),
   });
 }
 const slipToWin = s => ({
@@ -155,6 +158,7 @@ const slipToWin = s => ({
   PayTotal: s.payTotal, Expense: s.expense, NonTaxable: s.nonTaxable, Health: s.health, Care: s.care, ChildSupport: s.childSupport,
   Pension: s.pension, Employment: s.employment, IncomeTax: s.incomeTax, ResidentTax: s.residentTax, OtherDeduction: s.otherDeduction,
   Items: (s.items || []).map(i => ({ Name: i.name, Amount: i.amount, IsDeduction: i.isDeduction })),
+  Times: (s.times || []).map(t => ({ Name: t.name, Hours: t.hours })),
 });
 
 /** どのファイルか判定する: 'data'(income_data.json) / 'rates'(income_calc_settings.json) / 'backup'(このアプリ) / null */

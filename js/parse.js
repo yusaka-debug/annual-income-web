@@ -21,7 +21,13 @@ const PAY_DATE_RE = /支給日\s*[：:]?\s*(?<y>\d{4})\s*([（(][^）)]*[）)])?
 const FILE_DATE_RE = /(?<y>\d{4})年(?<m>\d{1,2})月(?<d>\d{1,2})日支給/;
 const MONTH_RE = /(?<y>\d{4})\s*([（(][^）)]*[）)])?\s*年\s*(?<m>\d{1,2})\s*月分/;
 
+const TIME_RE = /^\d{1,3}(:\d{2}|\.\d{1,2})$/;
 const isAmount = s => AMOUNT_RE.test(s);
+/** 「46:09」→46.15、「1.62」→1.62(時間) */
+function parseHours(s) {
+  const p = s.split(':');
+  return p.length === 2 ? Math.round((Number(p[0]) + Number(p[1]) / 60) * 1e4) / 1e4 : Number(s);
+}
 function parseAmount(s) {
   const negative = /^[-△▲]/.test(s);
   const v = Number(s.replace(/\D/g, ''));
@@ -82,7 +88,8 @@ export function parsePaySlip(words, sourceFile = '') {
   const headers = [header(words, '勤怠'), payHeader, deductHeader, header(words, '当月')].filter(Boolean).sort((a, b) => a.center - b.center);
   const columnStarts = headers.map((hd, i) => {
     const from = i === 0 ? -Infinity : headers[i - 1].center, to = hd.center;
-    const inTable = words.filter(w => !isAmount(w.text) && w.y < hd.y - 2 && w.x > from && w.x <= to);
+    // 勤怠欄の数値(160:00・20.0 など)は項目名ではないので列の開始位置に使わない
+    const inTable = words.filter(w => !isAmount(w.text) && !TIME_RE.test(w.text) && w.y < hd.y - 2 && w.x > from && w.x <= to);
     return inTable.length ? Math.min(...inTable.map(w => w.x)) : (from === -Infinity ? 0 : from);
   });
   const hasColumns = headers.length >= 2;
@@ -98,7 +105,13 @@ export function parsePaySlip(words, sourceFile = '') {
       .filter(l => l.x < value.x && Math.abs(l.y - value.y) <= 8 && (!hasColumns || column(l.x) === column(value.x)))
       .sort((a, b) => Math.abs(a.y - value.y) - Math.abs(b.y - value.y) || b.x - a.x)[0];
     if (!label) continue;
-    const name = label.text;
+    let name = label.text;
+    // 「固定残業超過分手」「当」のように折り返した項目名は、すぐ上の行とつなげる
+    if (name.length <= 2 && !['計', '合計'].includes(name.trim())) {
+      const above = labels.filter(l => l.y > label.y && l.y - label.y <= 18 && Math.abs(l.x - label.x) <= 4).sort((a, b) => a.y - b.y)[0];
+      if (above && !words.some(w => isAmount(w.text) && Math.abs(w.y - above.y) <= 4 && w.x > above.x && (!hasColumns || column(w.x) === column(above.x))))
+        name = above.text + name;
+    }
     const amount = parseAmount(value.text);
 
     if (name.includes('差引支給') || name.includes('振込支給')) { netTotal ??= amount; continue; }
@@ -118,6 +131,17 @@ export function parsePaySlip(words, sourceFile = '') {
     if (isDeduction) addDeduction(slip, name, amount);
     else if (['立替', '経費精算', '立て替え'].some(k => name.includes(k))) slip.expense += amount;
     else if (name.includes('非課') || name.includes('通勤')) slip.nonTaxable += amount;
+  }
+
+  // ---- 勤怠欄の時間(「46:09」や「1.62」)。項目名に「時間」が入るものだけ ----
+  const timeCol = headers.findIndex(hd => hd.text.startsWith('勤怠'));
+  for (const value of words.filter(w => TIME_RE.test(w.text))) {
+    if (hasColumns && timeCol >= 0 && column(value.x) !== timeCol) continue;
+    const label = labels
+      .filter(l => l.x < value.x && Math.abs(l.y - value.y) <= 8 && !TIME_RE.test(l.text) && (!hasColumns || column(l.x) === column(value.x)))
+      .sort((a, b) => Math.abs(a.y - value.y) - Math.abs(b.y - value.y) || b.x - a.x)[0];
+    if (!label || !label.text.includes('時間')) continue;
+    slip.times.push({ name: label.text, hours: parseHours(value.text) });
   }
 
   const paySum = slip.items.filter(i => !i.isDeduction).reduce((a, i) => a + i.amount, 0);

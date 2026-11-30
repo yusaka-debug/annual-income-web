@@ -7,7 +7,7 @@ import {
   DEFAULT_RATES, SLIP_FIELDS, SIDE_KINDS, THRESHOLD, calculate, forecast, taxReturnEstimate, derivedSideIncomes, sideSocialOf, yearData,
   slipsOf, sideSlipsOf, sideInvoicesOf, sideExpensesOf, newSlip, slipGross, slipTaxable, slipSocial, slipDeduction, slipNetPay, slipTakeHome,
   slipTitle, invoicePayment, mfGross, mfTakeHome, paySocial, payGross, payDeduction, payNet, sideJobReturnFlow, yearEndFlow, eTaxFlow, timeline,
-  filingPeriod, mdOf, slashDate, jpDate, yearOf,
+  filingPeriod, mdOf, slashDate, jpDate, yearOf, overtimePay, overtimePayTotal, pureGross, overtimeHours, nightHours, holidayHours, hm,
 } from './calc.js';
 import { parsePaySlip, parseSideDocument, looksLikePaySlip, todayYmd } from './parse.js';
 import { readPdfText, readDocumentLines, isPdf, isImage } from './pdfread.js';
@@ -259,8 +259,31 @@ function renderSlips() {
       <button class="btn" data-act="add-slip">${icon('ti-pencil-plus')}手入力で追加</button></div>
     <div class="tiny" style="margin:-4px 2px 10px">文字が選べるPDFの明細に対応（iPhone は「ファイル」アプリから選択）。同じ支給日・種別の明細は上書きの確認が出ます。明細をタップすると確認・修正できます。</div>
     ${list.length ? `<div class="total-line">${year}年 実績合計　額面 <b>${yen(sum(slipGross))}</b> 円 ／ 手取り <b class="take">${yen(sum(slipTakeHome))}</b> 円${sum(s => s.expense) ? ` ／ 立替経費(除外) ${yen(sum(s => s.expense))} 円` : ''}（${list.length}件）</div>
-      <div class="slip-list">${list.map(s => slipCard(s)).join('')}</div>`
+      <div class="slip-list">${list.map(s => slipCard(s)).join('')}</div>
+      ${overtimeHtml(year, list)}`
     : `<div class="empty">${icon('ti-receipt-off')}<p>${year}年の明細はまだありません</p></div>`}`;
+}
+/** 給与明細の下: 残業時間・残業代・純粋な額面(額面 − 残業代) */
+function overtimeHtml(year, list) {
+  const t = (s, f) => s.times?.length ? hm(f(s)) : '－';
+  const monthly = list.filter(s => s.kind === '給与'), timed = monthly.filter(s => s.times?.length);
+  const sum = (l, f) => l.reduce((a, s) => a + f(s), 0);
+  const hours = sum(timed, overtimeHours), avg = (l, f) => l.length ? Math.round(sum(l, f) / l.length) : 0;
+  const rows = list.map(s => `<tr class="${s.kind === '賞与' ? 'bonus' : ''}" data-edit-slip="${h(s.id)}" data-side="">
+      <td>${h(slashDate(s.payDate).slice(5))}${s.kind === '賞与' ? ' 賞与' : ''}</td><td class="hr">${t(s, overtimeHours)}</td>
+      <td><b>${yen(overtimePayTotal(s))}</b></td><td><b class="take">${yen(pureGross(s))}</b></td><td>${yen(slipGross(s))}</td>
+      <td class="hr">${t(s, nightHours)}</td><td class="hr">${t(s, holidayHours)}</td>
+      <td>${yen(overtimePay(s, 'fixed'))}</td><td>${yen(overtimePay(s, 'extra'))}</td><td>${yen(overtimePay(s, 'night'))}</td><td>${yen(overtimePay(s, 'holiday'))}</td></tr>`).join('');
+  return `<div class="card ot"><div class="card-t">残業と純粋な額面</div>
+    <div class="ot-sum">
+      <div><span>残業時間</span><b>${hm(hours)}</b><small>${timed.length ? `月平均 ${hm(hours / timed.length)}` : '勤怠の読み取りなし'}</small></div>
+      <div><span>残業代</span><b>${yen(sum(list, overtimePayTotal))}円</b><small>月平均 ${yen(avg(monthly, overtimePayTotal))}円</small></div>
+      <div><span>純粋な額面</span><b class="take">${yen(sum(list, pureGross))}円</b><small>給与の月平均 ${yen(avg(monthly, pureGross))}円</small></div>
+    </div>
+    <div class="ot-wrap"><table class="t ot-t"><thead><tr><th>支給</th><th>残業<br>時間</th><th>残業代<br>合計</th><th>純粋な<br>額面</th><th>額面</th><th>うち<br>深夜</th><th>休日<br>出勤</th><th>固定残業<br>(みなし)</th><th>超過<br>残業代</th><th>深夜<br>残業代</th><th>休日<br>手当</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div class="tiny">純粋な額面 ＝ 額面 − 残業代(固定残業・超過・深夜・休日手当)。残業時間は「法定外時間」と「深夜法定外時間」の合計で、PDFの勤怠欄から読み取ります。時間が「－」の明細は勤怠を読み取っていません(同じPDFをもう一度取り込むと表示されます)。表は横にスクロールできます。</div>
+  </div>`;
 }
 
 // ================= 副業・確定申告 =================

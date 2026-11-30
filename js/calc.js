@@ -240,10 +240,33 @@ export const SIDE_KINDS = ['副業給与', '業務委託報酬'];
 export const SLIP_FIELDS = ['payTotal', 'expense', 'nonTaxable', 'health', 'care', 'childSupport', 'pension', 'employment', 'incomeTax', 'residentTax', 'otherDeduction'];
 
 export function newSlip(o = {}) {
-  const s = { payDate: '', kind: '給与', employer: '', sourceFile: '', items: [] };
+  const s = { payDate: '', kind: '給与', employer: '', sourceFile: '', items: [], times: [] };
   for (const k of SLIP_FIELDS) s[k] = 0;
   return Object.assign(s, o);
 }
+// ---- 残業(Windows版 Overtime と同じ判定) ----
+/** 支給項目の種類: fixed 固定残業(みなし) / extra 超過残業 / night 深夜 / holiday 休日 / '' 残業以外 */
+export function overtimeKind(name) {
+  if (name.includes('休日')) return 'holiday';
+  if (name.includes('深夜')) return 'night';
+  if (name.includes('固定残業') && !name.includes('超過')) return 'fixed';
+  if (['残業', '時間外', '超過'].some(k => name.includes(k))) return 'extra';
+  return '';
+}
+const payItems = s => (s.items || []).filter(i => !i.isDeduction);
+export const overtimePay = (s, kind) => payItems(s).filter(i => overtimeKind(i.name) === kind).reduce((a, i) => a + i.amount, 0);
+export const overtimePayTotal = s => payItems(s).filter(i => overtimeKind(i.name)).reduce((a, i) => a + i.amount, 0);
+/** 純粋な額面 = 額面 − 残業代(固定残業・超過・深夜・休日) */
+export const pureGross = s => slipGross(s) - overtimePayTotal(s);
+const isOver = n => ['法定外', '残業', '時間外'].some(k => n.includes(k));
+const sumTimes = (s, f) => (s.times || []).filter(t => f(t.name)).reduce((a, t) => a + t.hours, 0);
+/** 残業時間(法定外＋深夜法定外) */
+export const overtimeHours = s => sumTimes(s, n => isOver(n) && !n.includes('休日'));
+export const nightHours = s => sumTimes(s, n => isOver(n) && n.includes('深夜'));
+export const holidayHours = s => sumTimes(s, n => n.includes('休日'));
+/** 46.15 → "46:09" */
+export function hm(hours) { const m = Math.round(hours * 60); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; }
+
 export const slipGross = s => s.payTotal - s.expense;                       // 額面(立替経費を除く)
 export const slipTaxable = s => slipGross(s) - s.nonTaxable;                // 課税支給額
 export const slipSocial = s => s.health + s.care + s.childSupport + s.pension + s.employment;
