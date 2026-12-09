@@ -7,7 +7,7 @@ import {
   DEFAULT_RATES, SLIP_FIELDS, SIDE_KINDS, THRESHOLD, calculate, forecast, taxReturnEstimate, derivedSideIncomes, sideSocialOf, yearData,
   slipsOf, sideSlipsOf, sideInvoicesOf, sideExpensesOf, newSlip, slipGross, slipTaxable, slipSocial, slipDeduction, slipNetPay, slipTakeHome,
   slipTitle, invoicePayment, mfGross, mfTakeHome, paySocial, payGross, payDeduction, payNet, sideJobReturnFlow, yearEndFlow, eTaxFlow, timeline,
-  filingPeriod, mdOf, slashDate, jpDate, yearOf, overtimePay, overtimePayTotal, pureGross, overtimeHours, nightHours, holidayHours, hm,
+  filingPeriod, mdOf, slashDate, jpDate, yearOf, lifeInsuranceDeduction, lifeIsEmpty, EMPTY_LIFE, overtimePay, overtimePayTotal, pureGross, overtimeHours, nightHours, holidayHours, hm,
 } from './calc.js';
 import { parsePaySlip, parseSideDocument, looksLikePaySlip, todayYmd } from './parse.js';
 import { readPdfText, readDocumentLines, isPdf, isImage } from './pdfread.js';
@@ -239,8 +239,22 @@ function renderHome() {
     ${body}
     <div class="card" data-form="bonus"><div class="field"><label>今後支給される賞与の見込み(額面・${year}年)</label>
       <div class="with-unit"><input name="plannedBonus" inputmode="numeric" value="${planned ? yen(planned) : ''}" placeholder="0"><span>円</span></div></div>
-      <div class="tiny">まだ明細がない賞与を見込みに加えます。賞与の明細を取り込んだら 0 に戻してください。</div></div>`;
+      <div class="tiny">まだ明細がない賞与を見込みに加えます。賞与の明細を取り込んだら 0 に戻してください。</div></div>
+    ${lifeCardHtml(year, yearData(d, year).life)}`;
 }
+
+/** 生命保険料(年間の支払額・新制度)の入力カード */
+function lifeCardHtml(year, life) {
+  const l = life || EMPTY_LIFE;
+  const field = (name, label) => `<div class="field"><label>${label}</label>
+    <div class="with-unit"><input name="${name}" inputmode="numeric" value="${l[name] ? yen(l[name]) : ''}" placeholder="0"><span>円</span></div></div>`;
+  return `<div class="card" data-form="life"><div class="card-t">生命保険料(${year}年・1年間の支払額)</div>
+    ${field('general', '一般の生命保険料(定期・終身・共済など)')}${field('medical', '介護医療保険料')}${field('pension', '個人年金保険料')}
+    <div class="tiny" data-life-result>${lifeResultText(l)}</div>
+    <div class="tiny">控除証明書や保険料控除申告書の「申告額」を入れてください。2012年以降の契約(新制度)として計算します。</div></div>`;
+}
+const lifeResultText = l => lifeIsEmpty(l) ? '未入力(生命保険料控除なし)'
+  : `生命保険料控除: 所得税 ${yen(lifeInsuranceDeduction(l, false))} 円 / 住民税 ${yen(lifeInsuranceDeduction(l, true))} 円`;
 
 // ================= 給与明細 =================
 function slipCard(s, side = false) {
@@ -365,6 +379,7 @@ function returnRows(e) {
   ];
   if (c.spouseDeduction > 0) rows.push(['配偶者控除', c.spouseDeduction]);
   if (c.dependentDeduction > 0) rows.push(['扶養控除', c.dependentDeduction]);
+  if (c.lifeDeduction > 0) rows.push(['生命保険料控除', c.lifeDeduction]);
   rows.push(['合計', c.deductionTotal], ['【税金の計算】'], ['課税される所得金額', c.taxableIncome], ['所得税(基準所得税額)', c.incomeTaxBase],
     ['復興特別所得税', c.reconstruction], ['所得税及び復興特別所得税', c.incomeTax], ['源泉徴収税額(本業の年税額)', e.mainWithheld], ['源泉徴収税額(副業分)', e.sideWithheld],
     [e.payable >= 0 ? '▶ 申告納税額(納める税金)' : '▶ 還付される税金', Math.abs(e.payable), 'hl'], ['【翌年度の住民税】'], ['住民税(副業込み)', c.residentTax],
@@ -530,7 +545,7 @@ function simDetail(r) {
   const L = (l, v) => `<div class="kv"><span>${h(l)}</span><b>${yenU(v)}</b></div>`;
   return `<div class="sim-detail"><div><h3>社会保険</h3>${L('標準報酬月額(健保)', r.healthStandardMonthly)}${L('標準報酬月額(厚年)', r.pensionStandardMonthly)}</div>
     <div><h3>所得税 令和8年分・年末調整ベース</h3>${L('給与収入', r.annual.taxable)}${L('給与所得', t.salaryIncome)}${L('社会保険料控除', t.socialDeduction)}${L('基礎控除', t.basicDeduction)}
-      ${t.spouseDeduction > 0 ? L('配偶者控除', t.spouseDeduction) : ''}${t.dependentDeduction > 0 ? L('扶養控除', t.dependentDeduction) : ''}${L('課税所得', t.taxableIncome)}${L('所得税(復興税込)', t.incomeTax)}</div>
+      ${t.spouseDeduction > 0 ? L('配偶者控除', t.spouseDeduction) : ''}${t.dependentDeduction > 0 ? L('扶養控除', t.dependentDeduction) : ''}${t.lifeDeduction > 0 ? L('生命保険料控除', t.lifeDeduction) : ''}${L('課税所得', t.taxableIncome)}${L('所得税(復興税込)', t.incomeTax)}</div>
     <div><h3>住民税 翌年度課税分</h3>${L('課税所得', t.residentTaxableIncome)}${L('所得割', t.residentIncomeLevy)}${L('均等割', t.residentPerCapita)}${L('住民税 年額', t.residentTax)}</div></div>`;
 }
 function simResultHtml(input) {
@@ -1097,6 +1112,15 @@ $main.addEventListener('change', e => {
       specificDependents: Number(f.specificDependents.value), elderlyDependents: Number(f.elderlyDependents.value) });
     scheduleSync(); toast('保存しました');
   }
+  if (t.closest('[data-form="life"]')) {
+    const v = t.value === '' ? 0 : parseYen(t.value);
+    if (Number.isNaN(v) || v < 0) { toast('数字を入力してください'); return; }
+    const cur = { ...EMPTY_LIFE, ...(yearData(appData(), ui.year).life || {}) };
+    cur[t.name] = v;
+    setYear(ui.year, { life: cur });
+    changed();
+    return;
+  }
   if (t.closest('[data-form="bonus"]') && t.name === 'plannedBonus') {
     const v = parseYen(t.value);
     if (Number.isNaN(v) || v < 0) { toast('数字を入力してください'); return; }
@@ -1117,7 +1141,7 @@ $main.addEventListener('focusout', e => {
   if (t.matches('.with-unit input') && t.value !== '') { const v = parseYen(t.value); if (!Number.isNaN(v)) t.value = yen(v); }
 });
 $main.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target.name === 'plannedBonus') e.target.blur();
+  if (e.key === 'Enter' && (e.target.name === 'plannedBonus' || e.target.closest('[data-form="life"]'))) e.target.blur();
 });
 
 $main.addEventListener('click', async e => {

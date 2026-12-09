@@ -2,7 +2,7 @@
 // 1件の給与明細・請求書・経費などを1レコードとして持ち、削除は deleted=true の墓標で残す（同期のため）
 import { DEFAULT_RATES, DEFAULT_PROFILE, SLIP_FIELDS, newSlip, slipGross, slipKey, invoiceKey, expenseKey, yearOf } from './calc.js';
 
-export const APP_VERSION = '1.8.2';
+export const APP_VERSION = '1.9.0';
 
 const KEY = 'aic.v1';
 const SYNC_KEY = 'aic.sync';
@@ -67,7 +67,7 @@ export function appData() {
   const years = {};
   for (const r of live('year')) {
     const y = Number(r.extra?.year || String(r.id).replace('year-', ''));
-    if (y) years[y] = { plannedBonus: num(r.extra?.plannedBonus), sideIncomes: (r.extra?.sideIncomes || []).map(normSideIncome) };
+    if (y) years[y] = { plannedBonus: num(r.extra?.plannedBonus), sideIncomes: (r.extra?.sideIncomes || []).map(normSideIncome), life: normLife(r.extra?.life) };
   }
   cache = {
     profile: { ...DEFAULT_PROFILE, ...(state.records.find(r => r.id === 'profile' && !r.deleted)?.extra || {}) },
@@ -81,6 +81,7 @@ export function appData() {
   return cache;
 }
 
+const normLife = l => ({ general: num(l?.general), medical: num(l?.medical), pension: num(l?.pension) });
 const normSideIncome = s => ({ name: String(s.name || ''), kind: s.kind === '副業給与' ? '副業給与' : '業務委託報酬', revenue: num(s.revenue), expenses: num(s.expenses), withheldTax: num(s.withheldTax) });
 
 function put(rec) {
@@ -119,9 +120,9 @@ export function setRates(rates) {
   save();
 }
 export function setYear(year, patch, store = true) {
-  const cur = appData().years[year] || { plannedBonus: 0, sideIncomes: [] };
+  const cur = appData().years[year] || { plannedBonus: 0, sideIncomes: [], life: normLife() };
   const next = { ...cur, ...patch };
-  put({ id: `year-${year}`, type: 'year', date: '', title: `${year}年`, amount: num(next.plannedBonus), extra: { year, plannedBonus: num(next.plannedBonus), sideIncomes: next.sideIncomes.map(normSideIncome) } });
+  put({ id: `year-${year}`, type: 'year', date: '', title: `${year}年`, amount: num(next.plannedBonus), extra: { year, plannedBonus: num(next.plannedBonus), sideIncomes: next.sideIncomes.map(normSideIncome), life: normLife(next.life) } });
   if (store) save();
 }
 
@@ -198,6 +199,7 @@ export function importWindowsData(obj) {
     setYear(year, {
       plannedBonus: num(w.PlannedBonus),
       sideIncomes: (w.SideIncomes || []).map(s => ({ name: s.Name, kind: kindOf(s.Kind, ['副業給与', '業務委託報酬']), revenue: s.Revenue, expenses: s.Expenses, withheldTax: s.WithheldTax })),
+      life: normLife({ general: w.Life?.General, medical: w.Life?.Medical, pension: w.Life?.Pension }),
     }, false);
     c.years++; invalidate();
   }
@@ -225,6 +227,7 @@ export function exportWindowsData() {
   const years = {};
   for (const [y, v] of Object.entries(d.years)) years[y] = {
     PlannedBonus: v.plannedBonus,
+    Life: { General: v.life?.general || 0, Medical: v.life?.medical || 0, Pension: v.life?.pension || 0 },
     SideIncomes: v.sideIncomes.map(s => ({ Name: s.name, Kind: s.kind, Revenue: s.revenue, Expenses: s.expenses, WithheldTax: s.withheldTax })),
   };
   return JSON.stringify({

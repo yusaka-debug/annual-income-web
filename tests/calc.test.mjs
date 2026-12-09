@@ -1,7 +1,7 @@
 // 計算・読み取りのテスト（Windows版 tests/Program.cs と同じ期待値）: node web/tests/calc.test.mjs
 import {
   DEFAULT_RATES as rates, DEFAULT_PROFILE, calculate, salaryIncome, incomeTaxBasicDeduction, forecast, taxReturnEstimate, derivedSideIncomes,
-  sideSocialOf, newSlip, slipKey, mfGross, filingPeriod, sideJobReturnFlow, paySocial, payNet,
+  sideSocialOf, newSlip, slipKey, mfGross, filingPeriod, sideJobReturnFlow, paySocial, payNet, lifeInsuranceDeduction, annualTax,
 } from '../js/calc.js';
 import { parseSideDocument, parsePaySlip, toSeireki, joinOcrWords } from '../js/parse.js';
 
@@ -13,6 +13,24 @@ function check(name, actual, expected) {
 }
 const b = v => (v ? 1 : 0);
 const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
+
+// 生命保険料控除(新制度)
+const LP = (general, medical = 0, pension = 0) => ({ general, medical, pension });
+check('生保控除 12,741円(所得税)', lifeInsuranceDeduction(LP(12741), false), 12741);
+check('生保控除 12,741円(住民税)', lifeInsuranceDeduction(LP(12741), true), 12371);
+check('生保控除 3万(所得税)', lifeInsuranceDeduction(LP(30000), false), 25000);
+check('生保控除 6万(所得税)', lifeInsuranceDeduction(LP(60000), false), 35000);
+check('生保控除 10万(所得税上限)', lifeInsuranceDeduction(LP(100000), false), 40000);
+check('生保控除 3区分10万(所得税12万上限)', lifeInsuranceDeduction(LP(100000, 100000, 100000), false), 120000);
+check('生保控除 3区分10万(住民税7万上限)', lifeInsuranceDeduction(LP(100000, 100000, 100000), true), 70000);
+check('生保控除 4万(住民税)', lifeInsuranceDeduction(LP(40000), true), 24000);
+check('生保控除 なし', lifeInsuranceDeduction(null, false), 0);
+{
+  const t0 = annualTax(4000000, 0, 600000, DEFAULT_PROFILE, rates);
+  const t1 = annualTax(4000000, 0, 600000, DEFAULT_PROFILE, rates, LP(12741));
+  check('生保控除で課税所得が減る(千円未満切捨てのため1.3万)', t0.taxableIncome - t1.taxableIncome, 13000);
+  check('生保控除で住民税の課税所得が減る(同上)', t0.residentTaxableIncome - t1.residentTaxableIncome, 13000);
+}
 
 // 給与所得(令和8年分): 最低保障74万円/住民税は69万円、4,000円刻み
 check('給与所得 178万', salaryIncome(1780000, true), 1040000);

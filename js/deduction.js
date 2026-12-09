@@ -31,7 +31,7 @@ export function marginalRate(taxable) {
 export function basicBoost(t) {
   const basic = t.basicDeduction;
   const extra = Math.max(0, basic - BASIC_MAIN);
-  const otherDeductions = t.socialDeduction + t.spouseDeduction + t.dependentDeduction;
+  const otherDeductions = t.socialDeduction + t.spouseDeduction + t.dependentDeduction + (t.lifeDeduction || 0);
   const withoutBoost = incomeTaxOf(t.totalIncome - otherDeductions - Math.min(basic, BASIC_MAIN));
   return { basic, extra, withoutBoost, saved: Math.max(0, withoutBoost - t.incomeTax) };
 }
@@ -42,7 +42,7 @@ export function deductionWaterfall(t, hasData) {
   const rev = Math.max(1, t.salaryRevenue);
   const x0 = 150, W = 470, k = W / rev;
   const empDed = t.salaryRevenue - t.salaryIncome;
-  const other = t.spouseDeduction + t.dependentDeduction;
+  const other = t.spouseDeduction + t.dependentDeduction + (t.lifeDeduction || 0);
   const taxable = Math.max(0, t.salaryIncome - t.socialDeduction - t.basicDeduction - other);
   const tax = incomeTaxOf(taxable);
   const seg = (x, y, w, title, sub, cls) => w <= 0 ? '' : w >= 64 ? box(x, y, w, 46, title, sub, cls)

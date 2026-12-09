@@ -138,7 +138,7 @@ export function calculate(input, rates) {
  * 1年分の所得税(令和8年分)と住民税(標準税率10%)。
  * salaryRevenue は給与収入の合計、otherIncome は給与以外の所得(収入−経費)。
  */
-export function annualTax(salaryRevenue, otherIncome, social, p, rates) {
+export function annualTax(salaryRevenue, otherIncome, social, p, rates, life = null) {
   const t = {
     salaryRevenue,
     salaryIncome: salaryIncome(salaryRevenue, true),
@@ -155,7 +155,9 @@ export function annualTax(salaryRevenue, otherIncome, social, p, rates) {
   t.basicDeduction = incomeTaxBasicDeduction(t.totalIncome);
   t.spouseDeduction = p.hasSpouse ? spouseDeduction(t.totalIncome, 380000, 260000, 130000) : 0;
   t.dependentDeduction = g * 380000 + sp * 630000 + el * 480000;
-  t.deductionTotal = t.socialDeduction + t.basicDeduction + t.spouseDeduction + t.dependentDeduction;
+  t.lifeDeduction = lifeInsuranceDeduction(life, false);
+  t.residentLifeDeduction = lifeInsuranceDeduction(life, true);
+  t.deductionTotal = t.socialDeduction + t.basicDeduction + t.spouseDeduction + t.dependentDeduction + t.lifeDeduction;
   t.taxableIncome = Math.floor(Math.max(0, t.totalIncome - t.deductionTotal) / 1000) * 1000;
   t.incomeTaxBase = Math.floor(incomeTaxBeforeReconstruction(t.taxableIncome));
   t.incomeTax = Math.floor(t.incomeTaxBase * 1021 / 100000) * 100;
@@ -169,7 +171,7 @@ export function annualTax(salaryRevenue, otherIncome, social, p, rates) {
   if (residentTotal > exemptLimit) {
     const residentBasic = residentTotal <= 24000000 ? 430000 : 0;
     const residentSpouse = p.hasSpouse ? spouseDeduction(residentTotal, 330000, 220000, 110000) : 0;
-    const residentDeductions = social + residentBasic + residentSpouse + g * 330000 + sp * 450000 + el * 380000;
+    const residentDeductions = social + residentBasic + residentSpouse + t.residentLifeDeduction + g * 330000 + sp * 450000 + el * 380000;
     t.residentTaxableIncome = Math.floor(Math.max(0, residentTotal - residentDeductions) / 1000) * 1000;
 
     // 調整控除(所得税との人的控除額の差に基づく)
@@ -187,6 +189,25 @@ export function annualTax(salaryRevenue, otherIncome, social, p, rates) {
   t.residentTax = t.residentIncomeLevy + t.residentPerCapita;
   return t;
 }
+
+/**
+ * 生命保険料控除(新制度)。区分(一般・介護医療・個人年金)ごとに計算して合計する。
+ * 所得税: 2万以下は全額、4万以下は1/2+1万、8万以下は1/4+2万、超えると4万。合計12万まで。
+ * 住民税: 1.2万以下は全額、3.2万以下は1/2+6千、5.6万以下は1/4+1.4万、超えると2.8万。合計7万まで。
+ */
+export function lifeInsuranceDeduction(life, resident) {
+  if (!life) return 0;
+  const one = v => {
+    const x = Math.max(0, Number(v) || 0);
+    const d = resident
+      ? (x <= 12000 ? x : x <= 32000 ? x / 2 + 6000 : x <= 56000 ? x / 4 + 14000 : 28000)
+      : (x <= 20000 ? x : x <= 40000 ? x / 2 + 10000 : x <= 80000 ? x / 4 + 20000 : 40000);
+    return Math.ceil(d);   // 1円未満は切り上げ
+  };
+  return Math.min(one(life.general) + one(life.medical) + one(life.pension), resident ? 70000 : 120000);
+}
+export const EMPTY_LIFE = { general: 0, medical: 0, pension: 0 };
+export const lifeIsEmpty = l => !l || (Number(l.general) || 0) + (Number(l.medical) || 0) + (Number(l.pension) || 0) <= 0;
 
 /** 給与所得(令和8年分)。最低保障額は本則69万円、所得税ではさらに特例加算5万円(計74万円)。 */
 export function salaryIncome(revenue, withSpecialAddition) {
@@ -294,7 +315,7 @@ export function slashDate(ymd) {
 const cmpStr = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 
 // ---- 年ごとの集計（data は { profile, slips, sideSlips, sideExpenses, sideInvoices, years } ） ----
-export const yearData = (data, year) => data.years?.[year] || { plannedBonus: 0, sideIncomes: [] };
+export const yearData = (data, year) => data.years?.[year] || { plannedBonus: 0, sideIncomes: [], life: { ...EMPTY_LIFE } };
 export const slipsOf = (data, year) => data.slips.filter(s => yearOf(s.payDate) === year)
   .sort((a, b) => cmpStr(a.payDate, b.payDate) || PAY_KINDS.indexOf(a.kind) - PAY_KINDS.indexOf(b.kind));
 export const sideSlipsOf = (data, year) => data.sideSlips.filter(s => yearOf(s.payDate) === year)
@@ -385,7 +406,8 @@ export function forecast(data, year, rates) {
   for (const bar of f.bars)
     for (const k of ['taxable', 'nonTaxable', 'expense', 'social', 'incomeTax', 'residentTax', 'other']) f.total[k] += bar[k];
 
-  f.tax = annualTax(f.total.taxable, 0, f.total.social, data.profile, rates);
+  f.life = yearData(data, year).life || { ...EMPTY_LIFE };
+  f.tax = annualTax(f.total.taxable, 0, f.total.social, data.profile, rates, f.life);
   f.yearEndAdjustment = f.total.incomeTax - f.tax.incomeTax;   // +なら還付、−なら追徴
   f.takeHome = mfGross(f.total) - f.total.social - f.tax.incomeTax - f.total.residentTax - f.total.other;
   f.hasData = f.actualMonths > 0;
@@ -409,7 +431,7 @@ export function taxReturnEstimate(main, sides, profile, rates, sideSocial = 0) {
 
   e.mainOnly = main.tax;
   e.mainWithheld = main.tax.incomeTax;
-  e.combined = annualTax(main.total.taxable + e.sideSalaryRevenue, e.miscIncome, main.total.social + sideSocial, profile, rates);
+  e.combined = annualTax(main.total.taxable + e.sideSalaryRevenue, e.miscIncome, main.total.social + sideSocial, profile, rates, main.life);
 
   // 給与収入2,000万円超は年末調整の対象外なので常に申告が必要
   e.required = e.judgedAmount > THRESHOLD || main.total.taxable + e.sideSalaryRevenue > 20000000;
