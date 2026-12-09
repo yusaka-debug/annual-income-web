@@ -7,7 +7,7 @@ import {
   DEFAULT_RATES, SLIP_FIELDS, SIDE_KINDS, THRESHOLD, calculate, forecast, taxReturnEstimate, derivedSideIncomes, sideSocialOf, yearData,
   slipsOf, sideSlipsOf, sideInvoicesOf, sideExpensesOf, newSlip, slipGross, slipTaxable, slipSocial, slipDeduction, slipNetPay, slipTakeHome,
   slipTitle, invoicePayment, mfGross, mfTakeHome, paySocial, payGross, payDeduction, payNet, sideJobReturnFlow, yearEndFlow, eTaxFlow, timeline,
-  filingPeriod, mdOf, slashDate, jpDate, yearOf, lifeInsuranceDeduction, lifeIsEmpty, EMPTY_LIFE, overtimePay, overtimePayTotal, pureGross, overtimeHours, nightHours, holidayHours, hm,
+  filingPeriod, mdOf, slashDate, jpDate, yearOf, commuteCompare, commuteMonthly, lifeInsuranceDeduction, lifeIsEmpty, EMPTY_LIFE, overtimePay, overtimePayTotal, pureGross, overtimeHours, nightHours, holidayHours, hm,
 } from './calc.js';
 import { parsePaySlip, parseSideDocument, looksLikePaySlip, todayYmd } from './parse.js';
 import { readPdfText, readDocumentLines, isPdf, isImage } from './pdfread.js';
@@ -274,8 +274,26 @@ function renderSlips() {
     <div class="tiny" style="margin:-4px 2px 10px">文字が選べるPDFの明細に対応（iPhone は「ファイル」アプリから選択）。同じ支給日・種別の明細は上書きの確認が出ます。明細をタップすると確認・修正できます。</div>
     ${list.length ? `<div class="total-line">${year}年 実績合計　額面 <b>${yen(sum(slipGross))}</b> 円 ／ 手取り <b class="take">${yen(sum(slipTakeHome))}</b> 円${sum(s => s.expense) ? ` ／ 立替経費(除外) ${yen(sum(s => s.expense))} 円` : ''}（${list.length}件）</div>
       <div class="slip-list">${list.map(s => slipCard(s)).join('')}</div>
-      ${overtimeHtml(year, list)}`
+      ${overtimeHtml(year, list)}${commuteHtml(year, list, d.profile.commutes || [])}`
     : `<div class="empty">${icon('ti-receipt-off')}<p>${year}年の明細はまだありません</p></div>`}`;
+}
+/** 通勤手当の根拠(申請書)と、その年の明細との照合 */
+function commuteHtml(year, list, commutes) {
+  const signed = v => (v > 0 ? '+' : '') + yen(v);
+  const recs = [...commutes].sort((a, b) => (a.since < b.since ? 1 : -1)).map(c => {
+    const m = commuteMonthly(c);
+    return `<div class="cm-rec"><div><b>申請 ${h(jpDate(c.since))}〜</b>　合計 <b>${yen(m)}</b> 円/月${c.previous ? `<span class="sub">(変更前 ${yen(c.previous)} 円から ${signed(m - c.previous)} 円)</span>` : ''}</div>
+      <table class="t cm-t"><tbody>${(c.legs || []).map(l => `<tr><td>${h(l.mode)}</td><td class="l">${h(l.from)} ～ ${h(l.to)}</td><td>${yen(l.monthly)} 円</td></tr>`).join('')}</tbody></table>
+      ${c.source ? `<div class="tiny">根拠書類: ${h(c.source)}</div>` : ''}</div>`;
+  }).join('');
+  const cmp = commuteCompare(list, commutes);
+  const rows = cmp.map(r => `<li>${h(r.months)}　明細 <b>${yen(r.paid)}</b> 円　${r.applied === null ? '<span class="sub">(この時期の申請書なし)</span>'
+    : r.paid === r.applied ? '<span class="ok">＝ 申請額と一致</span>' : `<span class="ng">申請額 ${yen(r.applied)} 円と ${signed(r.paid - r.applied)} 円の差</span>`}</li>`).join('');
+  const diff = cmp.some(r => r.applied !== null && r.paid !== r.applied);
+  return `<div class="card cm"><div class="card-t">通勤手当の根拠(申請書)</div>
+    ${recs || '<p class="muted">通勤手当の申請書はまだ登録されていません。</p>'}
+    ${rows ? `<div class="cm-cmp"><b>${year}年の明細との照合</b><ul>${rows}</ul>${diff ? '<div class="tiny">差がある月は、運賃改定や経路変更の可能性があります。新しい申請書があれば登録してください。</div>' : ''}</div>` : ''}
+    <div class="tiny">電車・バスの通勤手当は月15万円まで非課税(所得税がかからない)。社会保険料と雇用保険料の計算には含まれます。</div></div>`;
 }
 /** 月別の残業代(超過・深夜・休日の積み上げ棒)と残業時間(折れ線・右目盛り)。Windows版 OvertimeChart と同じ */
 function overtimeChart(list) {

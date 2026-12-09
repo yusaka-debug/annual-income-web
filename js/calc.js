@@ -209,6 +209,30 @@ export function lifeInsuranceDeduction(life, resident) {
 export const EMPTY_LIFE = { general: 0, medical: 0, pension: 0 };
 export const lifeIsEmpty = l => !l || (Number(l.general) || 0) + (Number(l.medical) || 0) + (Number(l.pension) || 0) <= 0;
 
+// ================= 通勤手当の根拠(申請書)と明細の照合。Windows版 Commute と同じ =================
+const commuteMonthly = c => (c.legs || []).reduce((a, l) => a + (Number(l.monthly) || 0), 0);
+export { commuteMonthly };
+/** 明細の通勤手当(項目に「通勤」「交通費」を含む支給の合計。項目が無ければ非課税額) */
+export function commuteAllowance(s) {
+  const items = (s.items || []).filter(i => !i.isDeduction && /通勤|交通費/.test(i.name || ''));
+  return items.length ? items.reduce((a, i) => a + (Number(i.amount) || 0), 0) : (Number(s.nonTaxable) || 0);
+}
+/** その日に有効な申請(適用開始日がその日以前で最も新しいもの) */
+export function commuteFor(list, ymd) {
+  return (list || []).filter(c => c.since && c.since <= ymd).sort((a, b) => (a.since < b.since ? 1 : -1))[0] || null;
+}
+/** 1年分の給与明細を、通勤手当と申請額が同じ月ごとにまとめる */
+export function commuteCompare(slips, list) {
+  const rows = [];
+  for (const s of slips.filter(s => s.kind === '給与').sort((a, b) => (a.payDate < b.payDate ? -1 : 1))) {
+    const paid = commuteAllowance(s), c = commuteFor(list, s.payDate), applied = c ? commuteMonthly(c) : null;
+    const m = Number(s.payDate.slice(5, 7)), last = rows[rows.length - 1];
+    if (last && last.paid === paid && last.applied === applied) last.last = m;
+    else rows.push({ first: m, last: m, paid, applied });
+  }
+  return rows.map(r => ({ months: r.first === r.last ? `${r.first}月` : `${r.first}〜${r.last}月`, paid: r.paid, applied: r.applied }));
+}
+
 /** 給与所得(令和8年分)。最低保障額は本則69万円、所得税ではさらに特例加算5万円(計74万円)。 */
 export function salaryIncome(revenue, withSpecialAddition) {
   if (revenue <= 0) return 0;

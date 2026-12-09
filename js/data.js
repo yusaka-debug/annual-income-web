@@ -2,7 +2,7 @@
 // 1件の給与明細・請求書・経費などを1レコードとして持ち、削除は deleted=true の墓標で残す（同期のため）
 import { DEFAULT_RATES, DEFAULT_PROFILE, SLIP_FIELDS, newSlip, slipGross, slipKey, invoiceKey, expenseKey, yearOf } from './calc.js';
 
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.10.0';
 
 const KEY = 'aic.v1';
 const SYNC_KEY = 'aic.sync';
@@ -112,7 +112,8 @@ export function removeRecords(ids, store = true) {
   if (store) save();
 }
 export function setProfile(p) {
-  put({ id: 'profile', type: 'profile', date: '', title: '本人・家族', amount: 0, extra: { ...DEFAULT_PROFILE, ...p } });
+  // 通勤手当の根拠(commutes)など、画面の設定に無い項目は今の値を残す
+  put({ id: 'profile', type: 'profile', date: '', title: '本人・家族', amount: 0, extra: { ...DEFAULT_PROFILE, ...appData().profile, ...p } });
   save();
 }
 export function setRates(rates) {
@@ -207,7 +208,9 @@ export function importWindowsData(obj) {
     const p = obj.Profile;
     put({ id: 'profile', type: 'profile', date: '', title: '本人・家族', amount: 0, extra: {
       isCareTarget: !!p.IsCareTarget, hasSpouse: !!p.HasSpouse, generalDependents: num(p.GeneralDependents),
-      specificDependents: num(p.SpecificDependents), elderlyDependents: num(p.ElderlyDependents) } });
+      specificDependents: num(p.SpecificDependents), elderlyDependents: num(p.ElderlyDependents),
+      commutes: (obj.Commutes || []).map(c => ({ since: dateOf(c.Since), previous: num(c.Previous), source: c.Source || '',
+        legs: (c.Legs || []).map(l => ({ mode: l.Mode || '', from: l.From || '', to: l.To || '', roundTrip: num(l.RoundTrip), monthly: num(l.Monthly) })) })) } });
   }
   save();
   return c;
@@ -232,6 +235,8 @@ export function exportWindowsData() {
   };
   return JSON.stringify({
     Profile: { IsCareTarget: !!p.isCareTarget, HasSpouse: !!p.hasSpouse, GeneralDependents: p.generalDependents, SpecificDependents: p.specificDependents, ElderlyDependents: p.elderlyDependents },
+    Commutes: (p.commutes || []).map(c => ({ Since: `${c.since}T00:00:00`, Previous: c.previous || 0, Source: c.source || '',
+      Legs: (c.legs || []).map(l => ({ Mode: l.mode, From: l.from, To: l.to, RoundTrip: l.roundTrip || 0, Monthly: l.monthly || 0 })) })),
     Slips: d.slips.map(slipToWin),
     SideSlips: d.sideSlips.map(slipToWin),
     SideExpenses: d.sideExpenses.map(e => ({ Date: `${e.date}T00:00:00`, Description: e.description, Amount: e.amount, Source: e.source })),
