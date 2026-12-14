@@ -2,7 +2,7 @@
 // 1件の給与明細・請求書・経費などを1レコードとして持ち、削除は deleted=true の墓標で残す（同期のため）
 import { DEFAULT_RATES, DEFAULT_PROFILE, SLIP_FIELDS, newSlip, slipGross, slipKey, invoiceKey, expenseKey, yearOf } from './calc.js';
 
-export const APP_VERSION = '1.10.0';
+export const APP_VERSION = '1.11.0';
 
 const KEY = 'aic.v1';
 const SYNC_KEY = 'aic.sync';

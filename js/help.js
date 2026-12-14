@@ -73,11 +73,9 @@ export function helpHtml() {
       return `<rect class="bar ${actual ? 'act' : 'est'}" x="${20 + i * 40}" y="${130 - hgt}" width="30" height="${hgt}" rx="3"/>
         <text class="s" x="${35 + i * 40}" y="148" text-anchor="middle">${i + 1}月</text>`;
     }).join('')}
-    <rect class="bar bonus" x="500" y="40" width="30" height="90" rx="3"/><text class="s" x="515" y="148" text-anchor="middle">賞与</text>
     <rect class="bar act" x="560" y="20" width="14" height="14" rx="3"/><text class="s" x="580" y="31">実績</text>
     <rect class="bar est" x="560" y="42" width="14" height="14" rx="3"/><text class="s" x="580" y="53">平均で予想</text>
-    <rect class="bar bonus" x="560" y="64" width="14" height="14" rx="3"/><text class="s" x="580" y="75">賞与見込み</text>
-    <text class="t" x="10" y="178">年収見込み ＝ 取り込んだ明細 ＋ まだの月（取り込んだ月の平均）＋ 今後の賞与見込み</text>
+    <text class="t" x="10" y="178">年収見込み ＝ 取り込んだ明細 ＋ まだの月（給与明細の平均。賞与は入れない）</text>
     <text class="s" x="10" y="196">立替経費は年収に入れません。額面＝支給合計−立替経費、手取り＝額面−社会保険料・税金</text>`, '年収見込みの図');
 
   const side = svg(640, 200, `
@@ -151,7 +149,7 @@ export function helpHtml() {
 
     <h2 id="h-forecast">年収見込みの出し方</h2>
     <div class="card">${forecastDg}
-      <p>まだ届いていない月は、取り込んだ月の平均で埋めて1年分を予想します。賞与はホームの「今後支給される賞与の見込み」に入れると足されます（賞与の明細を取り込んだら 0 に戻す）。</p></div>
+      <p>まだ届いていない月は、取り込んだ月の平均で埋めて1年分を予想します。平均は給与明細だけで出し、賞与は明細を取り込んだ分だけ入れます（これから出る賞与は見込みに入れません）。</p></div>
 
     <h2 id="h-side">副業と確定申告</h2>
     <div class="card">${side}

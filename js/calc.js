@@ -413,19 +413,7 @@ export function forecast(data, year, rates) {
     f.bars.push(bar);
   }
 
-  // 今後の賞与見込み
-  const planned = Number(yearData(data, year).plannedBonus) || 0;
-  if (planned > 0) {
-    const acc = { health: sum(slips.filter(s => s.kind === '賞与'), s => Math.floor(slipTaxable(s) / 1000) * 1000) };
-    const b = bonusSocial(planned, rates, data.profile.isCareTarget, acc);
-    // 源泉徴収額は毎月の実効税率で概算(年末調整見込みにだけ影響する)
-    const monthlyBase = avg.taxable - avg.social;
-    const withholdRate = monthlyBase > 0 ? avg.incomeTax / monthlyBase : 0.04;
-    f.bars.push(monthFigure({
-      label: '賞与見込', isForecast: true, hasBonus: true, taxable: planned, social: paySocial(b),
-      incomeTax: roundEven((planned - paySocial(b)) * withholdRate),
-    }));
-  }
+  // 賞与は取り込んだ明細の分だけ数える(まだ明細がない賞与は見込みに入れない)
 
   for (const bar of f.bars)
     for (const k of ['taxable', 'nonTaxable', 'expense', 'social', 'incomeTax', 'residentTax', 'other']) f.total[k] += bar[k];

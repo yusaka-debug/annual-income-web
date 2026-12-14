@@ -90,7 +90,7 @@ check('見込み月は10か月', fc.bars.filter(x => x.isForecast).length, 10);
 check('手取り = 額面-社保-年税額-住民税', fc.takeHome, mfGross(fc.total) - 41000 * 12 - fc.tax.incomeTax - 120000);
 data.years[2026] = { plannedBonus: 500000, sideIncomes: [] };
 const fc2 = forecast(data, 2026, rates);
-check('賞与見込みを加算', fc2.total.taxable, 4220000);
+check('賞与見込みの入力は年収見込みに入れない', fc2.total.taxable, 3720000);
 delete data.years[2026];
 
 // ---- 確定申告 ----

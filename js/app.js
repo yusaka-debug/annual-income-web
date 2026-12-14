@@ -206,7 +206,6 @@ function kpi(title, value, sub, c, progress) {
 
 function renderHome() {
   const { f, year, d } = compute();
-  const planned = yearData(d, year).plannedBonus;
   let body;
   if (!f.hasData) {
     body = `<div class="card empty-card">${icon('ti-file-invoice')}
@@ -237,9 +236,6 @@ function renderHome() {
     <div class="quick"><button class="btn primary" data-act="import-slips">${icon('ti-file-import')}給与明細PDFを取り込む</button>
       <button class="btn" data-act="add-slip">${icon('ti-pencil-plus')}手入力</button></div>
     ${body}
-    <div class="card" data-form="bonus"><div class="field"><label>今後支給される賞与の見込み(額面・${year}年)</label>
-      <div class="with-unit"><input name="plannedBonus" inputmode="numeric" value="${planned ? yen(planned) : ''}" placeholder="0"><span>円</span></div></div>
-      <div class="tiny">まだ明細がない賞与を見込みに加えます。賞与の明細を取り込んだら 0 に戻してください。</div></div>
     ${lifeCardHtml(year, yearData(d, year).life)}`;
 }
 
@@ -1139,12 +1135,6 @@ $main.addEventListener('change', e => {
     changed();
     return;
   }
-  if (t.closest('[data-form="bonus"]') && t.name === 'plannedBonus') {
-    const v = parseYen(t.value);
-    if (Number.isNaN(v) || v < 0) { toast('数字を入力してください'); return; }
-    setYear(ui.year, { plannedBonus: v });
-    changed();
-  }
 });
 $main.addEventListener('input', e => {
   const form = e.target.closest('form[data-form="sim"]');
@@ -1159,7 +1149,7 @@ $main.addEventListener('focusout', e => {
   if (t.matches('.with-unit input') && t.value !== '') { const v = parseYen(t.value); if (!Number.isNaN(v)) t.value = yen(v); }
 });
 $main.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && (e.target.name === 'plannedBonus' || e.target.closest('[data-form="life"]'))) e.target.blur();
+  if (e.key === 'Enter' && e.target.closest('[data-form="life"]')) e.target.blur();
 });
 
 $main.addEventListener('click', async e => {
