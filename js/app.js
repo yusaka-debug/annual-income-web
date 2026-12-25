@@ -7,14 +7,14 @@ import {
   DEFAULT_RATES, SLIP_FIELDS, SIDE_KINDS, THRESHOLD, calculate, forecast, taxReturnEstimate, derivedSideIncomes, sideSocialOf, yearData,
   slipsOf, sideSlipsOf, sideInvoicesOf, sideExpensesOf, newSlip, slipGross, slipTaxable, slipSocial, slipDeduction, slipNetPay, slipTakeHome,
   slipTitle, invoicePayment, mfGross, mfTakeHome, paySocial, payGross, payDeduction, payNet, sideJobReturnFlow, yearEndFlow, eTaxFlow, timeline,
-  filingPeriod, mdOf, slashDate, jpDate, yearOf, commuteCompare, commuteMonthly, lifeInsuranceDeduction, lifeIsEmpty, EMPTY_LIFE, overtimePay, overtimePayTotal, pureGross, overtimeHours, nightHours, holidayHours, hm,
+  filingPeriod, mdOf, slashDate, jpDate, yearOf, commuteCompare, commuteMonthly, lifeInsuranceDeduction, lifeIsEmpty, EMPTY_LIFE, overtimePay, overtimePayTotal, pureGross, pureTakeHome, overtimeHours, nightHours, holidayHours, hm,
 } from './calc.js';
 import { parsePaySlip, parseSideDocument, looksLikePaySlip, todayYmd } from './parse.js';
 import { readPdfText, readDocumentLines, isPdf, isImage } from './pdfread.js';
 import { syncNow, scheduleSync, flushSync, onSyncChange, syncConfigured } from './sync.js';
 import { syncLink, parseSyncLink, qrSvg, readQrFromFile, scanWithCamera, cameraAvailable } from './syncqr.js';
 import { helpHtml } from './help.js';
-import { deductionWaterfall, basicTiers, deductionTexts } from './deduction.js';
+import { deductionWaterfall, basicTiers, deductionTexts, refundText, refundDiagram } from './deduction.js';
 
 const $main = document.getElementById('main');
 const $sheet = document.getElementById('sheet');
@@ -350,18 +350,19 @@ function overtimeHtml(year, list) {
   const hours = sum(timed, overtimeHours), avg = (l, f) => l.length ? Math.round(sum(l, f) / l.length) : 0;
   const rows = list.map(s => `<tr class="${s.kind === '賞与' ? 'bonus' : ''}" data-edit-slip="${h(s.id)}" data-side="">
       <td>${h(slashDate(s.payDate).slice(5))}${s.kind === '賞与' ? ' 賞与' : ''}</td><td class="hr">${t(s, overtimeHours)}</td>
-      <td><b>${yen(overtimePayTotal(s))}</b></td><td><b class="take">${yen(pureGross(s))}</b></td><td class="sub">${yen(overtimePay(s, 'fixed'))}</td><td>${yen(slipGross(s))}</td>
+      <td><b>${yen(overtimePayTotal(s))}</b></td><td><b class="take">${yen(pureGross(s))}</b></td><td><b class="take">${yen(pureTakeHome(s))}</b></td><td class="sub">${yen(overtimePay(s, 'fixed'))}</td><td>${yen(slipGross(s))}</td>
       <td class="hr">${t(s, nightHours)}</td><td class="hr">${t(s, holidayHours)}</td>
       <td>${yen(overtimePay(s, 'extra'))}</td><td>${yen(overtimePay(s, 'night'))}</td><td>${yen(overtimePay(s, 'holiday'))}</td></tr>`).join('');
-  return `<div class="card ot"><div class="card-t">残業と純粋な額面</div>
+  return `<div class="card ot"><div class="card-t">残業と純粋な額面・手取り</div>
     <div class="ot-sum">
       <div><span>残業時間</span><b>${hm(hours)}</b><small>${timed.length ? `月平均 ${hm(hours / timed.length)}` : '勤怠の読み取りなし'}</small></div>
       <div><span>残業代</span><b>${yen(sum(list, overtimePayTotal))}円</b><small>月平均 ${yen(avg(monthly, overtimePayTotal))}円</small></div>
       <div><span>純粋な額面</span><b class="take">${yen(sum(list, pureGross))}円</b><small>給与の月平均 ${yen(avg(monthly, pureGross))}円(みなし残業込み)</small></div>
+      <div><span>純粋な手取り</span><b class="take">${yen(sum(list, pureTakeHome))}円</b><small>給与の月平均 ${yen(avg(monthly, pureTakeHome))}円</small></div>
     </div>
-    <div class="ot-wrap"><table class="t ot-t"><thead><tr><th>支給</th><th>残業<br>時間</th><th>残業代<br>合計</th><th>純粋な<br>額面</th><th>うち<br>みなし残業</th><th>額面</th><th>うち<br>深夜</th><th>休日<br>出勤</th><th>超過<br>残業代</th><th>深夜<br>残業代</th><th>休日<br>手当</th></tr></thead>
+    <div class="ot-wrap"><table class="t ot-t"><thead><tr><th>支給</th><th>残業<br>時間</th><th>残業代<br>合計</th><th>純粋な<br>額面</th><th>純粋な<br>手取り</th><th>うち<br>みなし残業</th><th>額面</th><th>うち<br>深夜</th><th>休日<br>出勤</th><th>超過<br>残業代</th><th>深夜<br>残業代</th><th>休日<br>手当</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <div class="tiny">純粋な額面 ＝ 額面 − 残業代(超過・深夜・休日手当)。みなし残業(固定残業代)は毎月決まって出るので額面として含め、残業代とは別に表示します。残業時間は「法定外時間」と「深夜法定外時間」の合計で、PDFの勤怠欄から読み取ります。時間が「－」の明細は勤怠を読み取っていません(同じPDFをもう一度取り込むと表示されます)。表は横にスクロールできます。</div>
+    <div class="tiny">純粋な手取り ＝ 手取り − 残業代の手取り分。残業代にかかる雇用保険料と所得税は、その月の割合で概算します。12月の年末調整の還付・追加徴収は含めません。<br>純粋な額面 ＝ 額面 − 残業代(超過・深夜・休日手当)。みなし残業(固定残業代)は毎月決まって出るので額面として含め、残業代とは別に表示します。残業時間は「法定外時間」と「深夜法定外時間」の合計で、PDFの勤怠欄から読み取ります。時間が「－」の明細は勤怠を読み取っていません(同じPDFをもう一度取り込むと表示されます)。表は横にスクロールできます。</div>
   </div>
   <div class="card"><div class="card-t">残業時間と残業代の推移(給与)</div>${monthly.length ? overtimeChart([...monthly].sort((a, b) => a.payDate.localeCompare(b.payDate))) : '<div class="tiny">この年の給与明細はまだありません</div>'}</div>`;
 }
@@ -515,7 +516,7 @@ function renderGuide() {
   const adj = f.isSettled ? `${Number(f.settledDate.slice(5, 7))}月${Number(f.settledDate.slice(8, 10))}日の明細で ${yen(Math.abs(f.settledAdjustment))} 円 ${f.settledAdjustment >= 0 ? '還付' : '追加徴収'}済み(精算は終わっています)`
     : f.hasData ? (f.yearEndAdjustment >= 0 ? `約 ${yen(f.yearEndAdjustment)} 円 戻ってくる見込み` : `約 ${yen(-f.yearEndAdjustment)} 円 追加で引かれる見込み`) : '給与明細を取り込むと見込み額を表示します';
   const yearEndText = `■ 年末調整とは\n毎月の給与から引かれている所得税は「概算」です。12月に会社が1年分の正しい税額を計算し直し、払い過ぎた分を返して(還付)、足りない分を追加で引きます。自分で計算する必要はなく、書類を出すだけです。\n\n` +
-    `■ あなたの${year}年の年末調整\n${adj}(ダッシュボードの「年末調整」と同じ)\n\n` +
+    `■ あなたの${year}年の年末調整\n${adj}(ダッシュボードの「年末調整」と同じ)\n\n${refundText(f)}\n\n` +
     '■ 提出する書類(本業の会社に)\n① 扶養控除等(異動)申告書 … 全員\n② 基礎控除・配偶者控除等申告書 … 全員\n③ 保険料控除申告書 … 生命保険・地震保険・iDeCoなどを払っている人\n④ 住宅ローン控除申告書 … 住宅ローン控除2年目以降の人\n\n' +
     '■ 年末調整ではできないこと(→ 確定申告で)\n・副業の所得(業務委託の報酬、2か所目の給与)\n・医療費控除(年10万円超など)\n・住宅ローン控除の1年目\n・ふるさと納税 … 確定申告をする人はワンストップ特例が使えなくなる(無効になる)ので、確定申告書に寄附金控除として必ず入れる\n\n' +
     '■ 注意\n副業先(アルバイト等)には扶養控除等申告書を出さない(出すのは本業の会社だけ)。副業先の給与は「乙欄」で多めに源泉徴収され、確定申告で精算されます。';
@@ -713,7 +714,8 @@ async function openSyncScanner() {
 
 // ================= ヘルプ =================
 function renderHelp() {
-  $main.innerHTML = `${topbar('ヘルプ', false)}${helpHtml()}<div class="tiny" style="text-align:center;margin:8px 0 20px">年収計算表 v${APP_VERSION}</div>`;
+  const { f } = compute();
+  $main.innerHTML = `${topbar('ヘルプ', false)}${helpHtml(`${refundDiagram(f)}<div class="gtext">${textBlocks(refundText(f))}</div>`)}<div class="tiny" style="text-align:center;margin:8px 0 20px">年収計算表 v${APP_VERSION}</div>`;
 }
 
 function renderSettings() {

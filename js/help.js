@@ -16,12 +16,14 @@ const TOC = [
   ['h-sync', '同期のしくみ', 'ti-refresh'],
   ['h-import', '取り込めるもの', 'ti-file-import'],
   ['h-forecast', '年収見込みの出し方', 'ti-chart-bar'],
+  ['h-yearend', '年末調整で戻る理由', 'ti-receipt-refund'],
   ['h-side', '副業と確定申告', 'ti-briefcase'],
   ['h-words', '用語・表示の意味', 'ti-book'],
   ['h-faq', 'こんなときは', 'ti-help-circle'],
 ];
 
-export function helpHtml() {
+/** yearEnd: 「年末調整で戻る理由」の図と文章(自分の数字が入るので app.js で作る) */
+export function helpHtml(yearEnd) {
   const store = svg(640, 290, `
     ${box(10, 40, 160, 70, 'iPhone のアプリ', '端末の中に保存')}
     ${box(10, 150, 160, 70, 'PC のブラウザ', '端末の中に保存')}
@@ -150,6 +152,9 @@ export function helpHtml() {
     <h2 id="h-forecast">年収見込みの出し方</h2>
     <div class="card">${forecastDg}
       <p>まだ届いていない月は、取り込んだ月の平均で埋めて1年分を予想します。平均は給与明細だけで出し、賞与は明細を取り込んだ分だけ入れます（これから出る賞与は見込みに入れません）。</p></div>
+
+    <h2 id="h-yearend">年末調整でお金が戻ってくる理由</h2>
+    <div class="card">${yearEnd}</div>
 
     <h2 id="h-side">副業と確定申告</h2>
     <div class="card">${side}

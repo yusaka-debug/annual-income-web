@@ -1,8 +1,9 @@
 // 計算・読み取りのテスト（Windows版 tests/Program.cs と同じ期待値）: node web/tests/calc.test.mjs
 import {
   DEFAULT_RATES as rates, DEFAULT_PROFILE, calculate, salaryIncome, incomeTaxBasicDeduction, forecast, taxReturnEstimate, derivedSideIncomes,
-  sideSocialOf, newSlip, slipKey, mfGross, filingPeriod, sideJobReturnFlow, paySocial, payNet, lifeInsuranceDeduction, annualTax,
+  sideSocialOf, newSlip, slipKey, mfGross, filingPeriod, sideJobReturnFlow, paySocial, payNet, lifeInsuranceDeduction, annualTax, pureTakeHome,
 } from '../js/calc.js';
+import { refundBreakdown, refundText } from '../js/deduction.js';
 import { parseSideDocument, parsePaySlip, toSeireki, joinOcrWords } from '../js/parse.js';
 
 let failures = 0;
@@ -233,6 +234,18 @@ check('年調の明細あり: 精算済み', b(yaAfter.isSettled), 1);
 check('精算額は明細の額(還付は+)', yaAfter.settledAdjustment, 20000);
 check('1年の所得税は実際に引かれた額', yaAfter.yearTax, 8000 * 12 - 20000);
 check('翌年は見込みに戻る', b(forecast({ ...data, slips: yaSlips([]).map(s => ({ ...s, payDate: s.payDate.replace('2026', '2027') })) }, 2027, rates).isSettled), 0);
+
+// ---- 純粋な手取り ----
+const ptSlip = { ...data.slips[0], kind: '給与', payTotal: 320000, expense: 0, nonTaxable: 0, health: 15000, care: 0, childSupport: 0, pension: 27000, employment: 1600, incomeTax: 8292, residentTax: 10000, otherDeduction: 0, items: [{ name: '超過残業手当', amount: 20000, isDeduction: false }] };
+check('純粋な手取り = 手取り − 残業代の手取り分', pureTakeHome(ptSlip), 258108 - 19303);
+check('残業なしなら手取りと同じ', pureTakeHome({ ...ptSlip, items: [] }), 258108);
+check('年末調整の還付は含めない', pureTakeHome({ ...ptSlip, incomeTax: 8292 - 30000, items: [...ptSlip.items, { name: '年調過不足税額', amount: -30000, isDeduction: true }] }), 258108 - 19303);
+
+// ---- 年末調整で戻った理由の内訳 ----
+const rb = refundBreakdown(yaAfter);
+check('内訳の合計は還付額と一致', rb.basic + rb.life + rb.rest, 20000);
+check('精算前は内訳を出さない', refundBreakdown(yaBefore), null);
+check('説明に内訳が入る', b(refundText(yaAfter).includes('内訳') && !refundText(yaBefore).includes('内訳')), 1);
 
 console.log(failures === 0 ? '\nすべてOK' : `\n${failures}件失敗`);
 process.exit(failures === 0 ? 0 : 1);

@@ -395,13 +395,14 @@ table.sim tr.take td { background: var(--accent-bg); color: var(--accent-text); 
 .cm-cmp li { margin: 3px 0; }
 .cm-cmp .ok { color: var(--c-good, #16a34a); }
 .cm-cmp .ng { color: var(--c-bad, #dc2626); }
-.ot-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.ot-sum { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 4px 0 10px; }
 .ot-sum > div { background: var(--accent-bg); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
 .ot-sum span { font-size: 12px; color: var(--accent-text); }
 .ot-sum b { font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ot-sum small { font-size: 11px; color: var(--text2); }
 .ot-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px 8px; }
-.ot-t { min-width: 760px; font-size: 12.5px; }
+@media (min-width: 900px) { .ot-sum { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ot-t { min-width: 830px; font-size: 12.5px; }
 .ot-t th { font-size: 11.5px; line-height: 1.25; text-align: right; white-space: nowrap; }
 .ot-t th:first-child, .ot-t td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
 .ot-t td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -412,3 +413,7 @@ table.sim tr.take td { background: var(--accent-bg); color: var(--accent-text); 
 .ot-chart text.hr { fill: var(--c-header); }
 .ot-chart text.hb { font-weight: 700; font-size: 8.5px; }
 .ot-chart text.ot-val { paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
+/* 横スクロールせずスマホ幅に収まる小さい図 */
+.dg-small .dg { min-width: 0; max-width: 460px; }
+.dg-small::after { display: none !important; }
+.help .gtext h3 { margin-top: 14px; }

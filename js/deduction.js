@@ -1,6 +1,6 @@
 // 手続きガイド: 「控除とは」と「基礎控除の上乗せ」の図解(Windows版 GuideDiagrams.cs と同じ内容)
 import { box, svg } from './help.js';
-import { incomeTaxBasicDeduction, incomeTaxBeforeReconstruction } from './calc.js';
+import { incomeTaxBasicDeduction, incomeTaxBeforeReconstruction, lifeIsEmpty } from './calc.js';
 
 export const BASIC_MAIN = 620000;   // 基礎控除の本則(令和8年分〜)
 
@@ -34,6 +34,44 @@ export function basicBoost(t) {
   const otherDeductions = t.socialDeduction + t.spouseDeduction + t.dependentDeduction + (t.lifeDeduction || 0);
   const withoutBoost = incomeTaxOf(t.totalIncome - otherDeductions - Math.min(basic, BASIC_MAIN));
   return { basic, extra, withoutBoost, saved: Math.max(0, withoutBoost - t.incomeTax) };
+}
+
+export const OLD_BASIC_2026 = 580000;   // 2026年の毎月の源泉徴収に使われた税額表の基礎控除(改正前)
+
+/** 年末調整で戻った額の内訳(目安)。2026年分で、12か月そろって還付があったときだけ */
+export function refundBreakdown(f) {
+  if (f.year !== 2026 || f.actualMonths < 12 || !(f.settledAdjustment > 0)) return null;
+  const t = f.tax, others = t.socialDeduction + t.spouseDeduction + t.dependentDeduction, lifeDed = t.lifeDeduction || 0;
+  const now = incomeTaxOf(t.totalIncome - others - lifeDed - t.basicDeduction);
+  const basic = Math.max(0, incomeTaxOf(t.totalIncome - others - lifeDed - Math.min(t.basicDeduction, OLD_BASIC_2026)) - now);
+  const life = Math.max(0, incomeTaxOf(t.totalIncome - others - t.basicDeduction) - now);
+  return { basic, life, rest: f.settledAdjustment - basic - life };
+}
+
+/** 年末調整でお金が戻ってくる理由(Windows版 DeductionGuide.RefundText と同じ) */
+export function refundText(f) {
+  const r = refundBreakdown(f);
+  const mine = r ? `\n\n■ あなたの${f.year}年に戻った ${yen(f.settledAdjustment)}円の内訳(アプリの計算による目安)\n・基礎控除が増えた分 … 約${yen(r.basic)}円\n` +
+    (lifeIsEmpty(f.life) ? '・生命保険料控除 … 未入力(ホームで入力すると分かれて出ます)\n' : `・生命保険料控除 … 約${yen(r.life)}円\n`) +
+    `・そのほか(賞与や月ごとの天引きの差など) … 約${yen(r.rest)}円` : '';
+  return '■ なぜお金が戻ってくるのか\n毎月の給与と賞与から引かれる所得税は「だいたいこのくらい」で計算した前払いです。12月になると1年分の給与と控除が決まるので、会社が正しい税額を計算し直し、前払いが多かった分を返します。ボーナスではなく、払いすぎていた自分の税金が戻ったものです。\n\n■ 前払いが多くなる主な理由\n・基礎控除が増えたのに、毎月の天引きにはまだ入っていない(2026年は毎月の天引きが改正前の58万円で計算され、12月に最大104万円で計算し直し)\n・生命保険料・地震保険料・iDeCoなどの控除は、毎月の天引きには入らず年末にまとめて反映される\n・賞与から引かれる所得税は前の月の給与をもとにした率で決まり、残業が多い月の後などは多めになりやすい' +
+    mine + '\n\n■ 戻ったお金は年収に入る?\n戻ったお金は給料が増えたわけではないので、年収(額面)には入りません。12月の手取りだけが増えます。';
+}
+
+/** 前払いした所得税と正しい税額をくらべる図。精算が済んでいれば自分の数字、まだなら例 */
+export function refundDiagram(f) {
+  const own = f.isSettled && f.actualMonths === 12 && f.settledAdjustment > 0;
+  const tax = own ? f.yearTax : 90000, back = own ? f.settledAdjustment : 50000, paid = tax + back;
+  const W = 340, w = Math.max(90, Math.min(W - 100, tax / paid * W));
+  return svg(360, 190, `
+    <text class="s" x="350" y="14" text-anchor="end">${own ? `${f.year}年のあなたの数字` : '数字は例です'}</text>
+    <text class="s" x="10" y="32">前払いした税金（毎月の給与・賞与から）</text>
+    ${box(10, 40, W, 40, `${yen(paid)}円`)}
+    <text class="s" x="10" y="106">1年分の正しい税額</text>
+    <text class="s" x="350" y="106" text-anchor="end">多かった分が戻る</text>
+    ${box(10, 114, w, 40, `${yen(tax)}円`, '', 'acc')}
+    ${box(10 + w, 114, W - w, 40, `${yen(back)}円`, '', 'ded2')}
+    <text class="s" x="10" y="176">12月の年末調整で計算し直し</text>`, '年末調整で税金が戻る図').replace('class="dg-wrap"', 'class="dg-wrap dg-small"');
 }
 
 /** 控除とは: 給与収入 → 給与所得 → 課税所得 → 所得税 の滝グラフ */

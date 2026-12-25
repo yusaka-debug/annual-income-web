@@ -304,6 +304,17 @@ export const overtimePay = (s, kind) => payItems(s).filter(i => overtimeKind(i.n
 export const overtimePayTotal = s => payItems(s).filter(i => ['extra', 'night', 'holiday'].includes(overtimeKind(i.name))).reduce((a, i) => a + i.amount, 0);
 /** 純粋な額面 = 額面 − 残業代(超過・深夜・休日)。みなし残業は含んだまま */
 export const pureGross = s => slipGross(s) - overtimePayTotal(s);
+/** 純粋な手取り = 手取り − 残業代の手取り分 − 年末調整の精算額。残業代の手取り分は、その明細の雇用保険料と所得税の割合で概算(Windows版 Overtime.PureTakeHome と同じ) */
+export function pureTakeHome(s) {
+  const yearEnd = (s.items || []).filter(i => /年調|年末調整/.test(i.name));
+  const adjusted = yearEnd.filter(i => i.isDeduction).reduce((a, i) => a + i.amount, 0);   // 所得税に含まれている精算分(還付はマイナス)
+  const refund = yearEnd.filter(i => !i.isDeduction).reduce((a, i) => a + i.amount, 0) - adjusted;
+  const over = overtimePayTotal(s), gross = slipGross(s);
+  const employment = gross > 0 ? over * s.employment / gross : 0;
+  const taxBase = slipTaxable(s) - slipSocial(s);
+  const tax = taxBase > 0 ? (over - employment) * Math.max(0, s.incomeTax - adjusted) / taxBase : 0;
+  return slipTakeHome(s) - refund - roundEven(over - employment - tax);
+}
 const isOver = n => ['法定外', '残業', '時間外'].some(k => n.includes(k));
 const sumTimes = (s, f) => (s.times || []).filter(t => f(t.name)).reduce((a, t) => a + t.hours, 0);
 /** 残業時間(法定外＋深夜法定外) */
