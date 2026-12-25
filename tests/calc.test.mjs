@@ -16,8 +16,8 @@ const sum = (l, f) => l.reduce((a, x) => a + f(x), 0);
 
 // 生命保険料控除(新制度)
 const LP = (general, medical = 0, pension = 0) => ({ general, medical, pension });
-check('生保控除 12,741円(所得税)', lifeInsuranceDeduction(LP(12741), false), 12741);
-check('生保控除 12,741円(住民税)', lifeInsuranceDeduction(LP(12741), true), 12371);
+check('生保控除 12,500円(所得税)', lifeInsuranceDeduction(LP(12500), false), 12500);
+check('生保控除 12,500円(住民税)', lifeInsuranceDeduction(LP(12500), true), 12250);
 check('生保控除 3万(所得税)', lifeInsuranceDeduction(LP(30000), false), 25000);
 check('生保控除 6万(所得税)', lifeInsuranceDeduction(LP(60000), false), 35000);
 check('生保控除 10万(所得税上限)', lifeInsuranceDeduction(LP(100000), false), 40000);
@@ -27,7 +27,7 @@ check('生保控除 4万(住民税)', lifeInsuranceDeduction(LP(40000), true), 2
 check('生保控除 なし', lifeInsuranceDeduction(null, false), 0);
 {
   const t0 = annualTax(4000000, 0, 600000, DEFAULT_PROFILE, rates);
-  const t1 = annualTax(4000000, 0, 600000, DEFAULT_PROFILE, rates, LP(12741));
+  const t1 = annualTax(4000000, 0, 600000, DEFAULT_PROFILE, rates, LP(12500));
   check('生保控除で課税所得が減る(千円未満切捨てのため1.3万)', t0.taxableIncome - t1.taxableIncome, 13000);
   check('生保控除で住民税の課税所得が減る(同上)', t0.residentTaxableIncome - t1.residentTaxableIncome, 13000);
 }
