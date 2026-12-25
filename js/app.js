@@ -199,9 +199,10 @@ function donut(segs, title, value) {
 }
 const legendHtml = () => `<div class="legend">${SEGS.map(([n, c]) => `<span style="--c:var(--c-${c})">${n}</span>`).join('')}<span class="hatch">立替経費(年収外)</span><span class="faded">薄い色=見込み</span></div>`;
 
-function kpi(title, value, sub, c, progress) {
-  return `<div class="kpi" style="--c:var(--c-${c})"><div class="kt">${h(title)}</div><div class="kv2">${h(value)}</div><div class="ks">${h(sub)}</div>
-    ${progress !== undefined ? `<div class="kbar"><span style="width:${Math.max(4, Math.min(100, progress * 100))}%"></span></div>` : ''}</div>`;
+/** ホームのカード。押すと data-jump の画面へ移動する */
+function kpi(title, value, sub, c, jump, progress) {
+  return `<button type="button" class="kpi" data-jump="${jump}" style="--c:var(--c-${c})"><span class="kt">${h(title)}</span><span class="kv2">${h(value)}</span><span class="ks">${h(sub)}</span>
+    ${progress !== undefined ? `<span class="kbar"><span style="width:${Math.max(4, Math.min(100, progress * 100))}%"></span></span>` : ''}</button>`;
 }
 
 function renderHome() {
@@ -215,21 +216,24 @@ function renderHome() {
       <button class="btn" data-act="add-slip">${icon('ti-pencil-plus')}手入力で追加</button></div>
       <p class="tiny">Windows版で取り込んだデータは「設定 → Windows版のデータを取り込む」で移せます。</p></div>`;
   } else {
-    const adj = f.yearEndAdjustment;
+    // 年末調整が済んだら見込みは出さず、明細に載った実際の精算額を出す
+    const adj = f.isSettled ? f.settledAdjustment : f.yearEndAdjustment;
+    const adjSub = f.isSettled ? `${Number(f.settledDate.slice(5, 7))}月の明細で${adj >= 0 ? '還付' : '追加徴収'}済み`
+      : adj >= 0 ? '還付の見込み(源泉徴収が年税額より多い)' : '追加徴収の見込み';
     body = `<div class="kpis5">
-      ${kpi('年収見込み(額面)', man(mfGross(f.total)) + '円', `実績 ${yen(mfGross(f.actual))} 円 + 見込み ${yen(mfGross(f.total) - mfGross(f.actual))} 円`, 'header')}
-      ${kpi('手取り見込み', man(f.takeHome) + '円', `月平均 ${yen(Math.floor(f.takeHome / 12))} 円 (年税額ベース)`, 'takehome')}
-      ${kpi('年末調整の見込み', `${signed(adj)}円`, adj >= 0 ? '還付の見込み(源泉徴収が年税額より多い)' : '追加徴収の見込み', adj >= 0 ? 'good' : 'bad')}
-      ${kpi('明細の登録状況', `${f.actualMonths} / 12 か月`, f.actualMonths < 12 ? `残り${12 - f.actualMonths}か月は平均から見込み` : '1年分そろっています', 'takehome', f.actualMonths / 12)}
-      ${kpi('立替経費(年収から除外)', man(f.total.expense) + '円', '支給合計には含まれるが額面・手取りから除外', 'other')}
+      ${kpi('年収見込み(額面)', man(mfGross(f.total)) + '円', `実績 ${yen(mfGross(f.actual))} 円 + 見込み ${yen(mfGross(f.total) - mfGross(f.actual))} 円`, 'header', 'slips')}
+      ${kpi('手取り見込み', man(f.takeHome) + '円', `月平均 ${yen(Math.floor(f.takeHome / 12))} 円 (年税額ベース)`, 'takehome', 'slips')}
+      ${kpi(f.isSettled ? '年末調整(精算済み)' : '年末調整の見込み', `${signed(adj)}円`, adjSub, adj >= 0 ? 'good' : 'bad', 'yearend')}
+      ${kpi('明細の登録状況', `${f.actualMonths} / 12 か月`, f.actualMonths < 12 ? `残り${12 - f.actualMonths}か月は平均から見込み` : '1年分そろっています', 'takehome', 'slips', f.actualMonths / 12)}
+      ${kpi('立替経費(年収から除外)', man(f.total.expense) + '円', '支給合計には含まれるが額面・手取りから除外', 'other', 'slips')}
     </div>
     <div class="grid-2">
       <div class="card"><div class="card-t">月別の額面と内訳</div>${barChart(f.bars)}${legendHtml()}<div data-bar-detail>${barDetail(f)}</div></div>
       <div class="card"><div class="card-t">年間見込みの内訳(額面)</div>${donut([
         { name: '手取り', value: f.takeHome, c: 'takehome' }, { name: '社会保険料', value: f.total.social, c: 'social' },
-        { name: '所得税(年税額)', value: f.tax.incomeTax, c: 'incometax' }, { name: '住民税', value: f.total.residentTax, c: 'resident' },
+        { name: '所得税(年税額)', value: f.yearTax, c: 'incometax' }, { name: '住民税', value: f.total.residentTax, c: 'resident' },
         { name: 'その他控除', value: f.total.other, c: 'other' }], '額面', man(mfGross(f.total)) + '円')}
-        <div class="tiny" style="margin-top:8px">所得税の年税額 ${yen(f.tax.incomeTax)} 円 / 源泉徴収の見込み ${yen(f.total.incomeTax)} 円</div></div>
+        <div class="tiny" style="margin-top:8px">${f.isSettled ? `所得税 ${yen(f.yearTax)} 円(年末調整 精算済み)` : `所得税の年税額 ${yen(f.tax.incomeTax)} 円 / 源泉徴収の見込み ${yen(f.total.incomeTax)} 円`}</div></div>
     </div>`;
   }
   $main.innerHTML = `${topbar('ダッシュボード')}
@@ -508,9 +512,10 @@ function renderGuide() {
   const { start, end } = filingPeriod(year);
   const dtx = deductionTexts(f.tax, f.hasData, year);
   const md = d => `${d.getMonth() + 1}/${d.getDate()}`;
-  const adj = f.hasData ? (f.yearEndAdjustment >= 0 ? `約 ${yen(f.yearEndAdjustment)} 円 戻ってくる見込み` : `約 ${yen(-f.yearEndAdjustment)} 円 追加で引かれる見込み`) : '給与明細を取り込むと見込み額を表示します';
+  const adj = f.isSettled ? `${Number(f.settledDate.slice(5, 7))}月${Number(f.settledDate.slice(8, 10))}日の明細で ${yen(Math.abs(f.settledAdjustment))} 円 ${f.settledAdjustment >= 0 ? '還付' : '追加徴収'}済み(精算は終わっています)`
+    : f.hasData ? (f.yearEndAdjustment >= 0 ? `約 ${yen(f.yearEndAdjustment)} 円 戻ってくる見込み` : `約 ${yen(-f.yearEndAdjustment)} 円 追加で引かれる見込み`) : '給与明細を取り込むと見込み額を表示します';
   const yearEndText = `■ 年末調整とは\n毎月の給与から引かれている所得税は「概算」です。12月に会社が1年分の正しい税額を計算し直し、払い過ぎた分を返して(還付)、足りない分を追加で引きます。自分で計算する必要はなく、書類を出すだけです。\n\n` +
-    `■ あなたの${year}年の年末調整\n${adj}(ダッシュボードの「年末調整の見込み」と同じ)\n\n` +
+    `■ あなたの${year}年の年末調整\n${adj}(ダッシュボードの「年末調整」と同じ)\n\n` +
     '■ 提出する書類(本業の会社に)\n① 扶養控除等(異動)申告書 … 全員\n② 基礎控除・配偶者控除等申告書 … 全員\n③ 保険料控除申告書 … 生命保険・地震保険・iDeCoなどを払っている人\n④ 住宅ローン控除申告書 … 住宅ローン控除2年目以降の人\n\n' +
     '■ 年末調整ではできないこと(→ 確定申告で)\n・副業の所得(業務委託の報酬、2か所目の給与)\n・医療費控除(年10万円超など)\n・住宅ローン控除の1年目\n・ふるさと納税 … 確定申告をする人はワンストップ特例が使えなくなる(無効になる)ので、確定申告書に寄附金控除として必ず入れる\n\n' +
     '■ 注意\n副業先(アルバイト等)には扶養控除等申告書を出さない(出すのは本業の会社だけ)。副業先の給与は「乙欄」で多めに源泉徴収され、確定申告で精算されます。';
@@ -531,7 +536,8 @@ function renderGuide() {
         <div class="guide-2"><div>${deductionWaterfall(f.tax, f.hasData)}</div><div class="gtext">${textBlocks(dtx.what)}</div></div></div>
       <div class="card"><div class="card-t">${icon('ti-arrow-big-up-lines')}基礎控除の上乗せ(令和8・9年分)と年末調整の還付</div>
         <div class="guide-2"><div>${basicTiers(f.tax, f.hasData)}</div><div class="gtext">${textBlocks(dtx.boost)}</div></div></div>
-      <div class="card"><div class="card-t">${icon('ti-receipt-tax')}年末調整でやること(本業の会社に書類を出すだけ)</div>
+      <div class="card" id="guide-yearend"><div class="card-t">${icon('ti-receipt-tax')}年末調整でやること(本業の会社に書類を出すだけ)</div>
+        <p class="ya-result">${year}年: ${h(adj)}</p>
         <div class="guide-2">${flowHtml(yearEndFlow(year))}<div class="gtext">${textBlocks(yearEndText)}</div></div></div>
       <div class="card"><div class="card-t">${icon('ti-lock')}会社に知られずに副業の確定申告をするには</div>${residentDiagram()}<div class="gtext">${textBlocks(secretText)}</div></div>
       <div class="card"><div class="card-t">${icon('ti-device-mobile')}確定申告のやり方(e-Tax・スマホ)</div>
@@ -1152,7 +1158,15 @@ $main.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.closest('[data-form="life"]')) e.target.blur();
 });
 
+/** ホームのカードから関係する画面へ */
+function jump(to) {
+  if (to !== 'yearend') { go(to); return; }
+  go('guide');
+  document.getElementById('guide-yearend')?.scrollIntoView({ block: 'start' });
+}
 $main.addEventListener('click', async e => {
+  const card = e.target.closest('[data-jump]');
+  if (card) { jump(card.dataset.jump); return; }
   const bar = e.target.closest('[data-bar]');
   if (bar) {
     const i = Number(bar.dataset.bar);

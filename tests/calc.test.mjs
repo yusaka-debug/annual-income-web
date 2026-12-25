@@ -220,5 +220,19 @@ check('20万以下: e-Taxの手順は薄く', flow20.find(n => n.title.includes(
 check('20万以下: 住民税の納付書は有効', flow20.find(n => n.title.includes('住民税の納付書')).state, 'active');
 check('副業給与あり: 普通徴収の注意', b(sideJobReturnFlow(sideSalary, 2026).some(n => n.title.includes('給与'))), 1);
 
+// ---- 年末調整の精算済み ----
+const yaSlips = m12 => Array.from({ length: 12 }, (_, i) => yaSlip(i + 1, i === 11 ? m12 : []));
+function yaSlip(m, items) {
+  const adj = items.reduce((a, i) => a + i.amount, 0);
+  return { ...data.slips[0], id: `ya${m}`, payDate: `2026-${String(m).padStart(2, '0')}-25`, kind: '給与', incomeTax: 8000 + adj, items };
+}
+const yaBefore = forecast({ ...data, slips: yaSlips([]) }, 2026, rates);
+check('年調の明細なし: 見込みのまま', b(yaBefore.isSettled), 0);
+const yaAfter = forecast({ ...data, slips: yaSlips([{ name: '年調過不足税額', amount: -20000, isDeduction: true }]) }, 2026, rates);
+check('年調の明細あり: 精算済み', b(yaAfter.isSettled), 1);
+check('精算額は明細の額(還付は+)', yaAfter.settledAdjustment, 20000);
+check('1年の所得税は実際に引かれた額', yaAfter.yearTax, 8000 * 12 - 20000);
+check('翌年は見込みに戻る', b(forecast({ ...data, slips: yaSlips([]).map(s => ({ ...s, payDate: s.payDate.replace('2026', '2027') })) }, 2027, rates).isSettled), 0);
+
 console.log(failures === 0 ? '\nすべてOK' : `\n${failures}件失敗`);
 process.exit(failures === 0 ? 0 : 1);

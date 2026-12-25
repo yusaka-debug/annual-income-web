@@ -420,8 +420,16 @@ export function forecast(data, year, rates) {
 
   f.life = yearData(data, year).life || { ...EMPTY_LIFE };
   f.tax = annualTax(f.total.taxable, 0, f.total.social, data.profile, rates, f.life);
+  // 年末調整が済んだ明細(年調過不足)があれば実際の精算額。+なら還付、−なら追加徴収
+  // 12月の明細だけを見る(1月に精算する会社だと翌年分に見えてしまうため)
+  const settled = slips.filter(s => monthOf(s.payDate) === 12).flatMap(s => (s.items || []).filter(i => /年調|年末調整/.test(i.name)).map(i => ({ date: s.payDate, amount: i.isDeduction ? -i.amount : i.amount })));
+  f.isSettled = settled.length > 0;
+  f.settledAdjustment = f.isSettled ? sum(settled, x => x.amount) : null;
+  f.settledDate = f.isSettled ? settled.map(x => x.date).sort().at(-1) : null;
+  // 1年の所得税。12か月分そろって年末調整も済んでいれば実際に引かれた額、それまではアプリの計算
+  f.yearTax = f.isSettled && f.actualMonths === 12 ? f.total.incomeTax : f.tax.incomeTax;
   f.yearEndAdjustment = f.total.incomeTax - f.tax.incomeTax;   // +なら還付、−なら追徴
-  f.takeHome = mfGross(f.total) - f.total.social - f.tax.incomeTax - f.total.residentTax - f.total.other;
+  f.takeHome = mfGross(f.total) - f.total.social - f.yearTax - f.total.residentTax - f.total.other;
   f.hasData = f.actualMonths > 0;
   return f;
 }
